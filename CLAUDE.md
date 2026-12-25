@@ -1,6 +1,6 @@
 # MySmartHome
 
-Ev için Jarvis tarzı, basit, Türkçe bir akıllı ev asistanı.
+**Minçu:** ev için Jarvis tarzı, basit, Türkçe bir akıllı ev asistanı. Asistanın adı ve uyandırma sözü "Minçu".
 
 ## Plan
 
@@ -12,6 +12,7 @@ Ev için Jarvis tarzı, basit, Türkçe bir akıllı ev asistanı.
 ## Kurallar
 
 - API anahtarı veya Home Assistant jetonu sayfanın içine ya da depoya **konmaz**. Depo herkese açık. Bunlar yalnızca hub'daki sunucuda durur.
+- Sürekli dinleme varsayılan olarak kapalıdır, açıkken ekranda görünür. "Minçu" denmeden duyulan söz gösterilmez ve saklanmaz.
 - Arayüz metinleri Türkçe.
 - Sayfa iOS 16 Safari'de çalışmalı; hedef ekran 375x812 pt.
 
@@ -20,6 +21,7 @@ Ev için Jarvis tarzı, basit, Türkçe bir akıllı ev asistanı.
 1. [x] Web sayfası prototipi (`docs/`): saat, hava, hazır tarifler, sahte cihazlar, konuşma ve yazı
 2. [ ] Home Assistant kurulumu ve gerçek cihazlar
 3. [ ] Hub üzerinden Claude API
+4. [ ] "Minçu" sözünü ses dışarı gitmeden hub'da tanımak (şimdilik tarayıcının konuşma tanıması kullanılıyor)
 
 ## Kod
 
@@ -29,7 +31,8 @@ Derleme adımı ve bağımlılık yok; `docs/` düz HTML/CSS/JS (GitHub Pages bu
 - `docs/js/devices.js`: sahte cihazlar (sonra Home Assistant)
 - `docs/js/recipes.js`: hazır tarifler
 - `docs/js/weather.js`: Open-Meteo, anahtarsız
-- `docs/js/speech.js`: Safari konuşma tanıma; HTTPS ister
+- `docs/js/speech.js`: Safari konuşma tanıma (tek komut ve sürekli dinleme); HTTPS ister
+- `docs/js/wake.js`: "Minçu" sözünü ve yanlış yazımlarını tanır
 - `docs/js/cities.js`: 81 il ve koordinatları
 
 ```bash

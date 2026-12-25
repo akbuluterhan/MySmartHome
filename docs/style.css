@@ -29,6 +29,11 @@ main { display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
 #clock { display: block; font-size: 92px; line-height: 1; font-weight: 200; letter-spacing: -3px; font-variant-numeric: tabular-nums; }
 #date { color: var(--muted); font-size: 19px; margin-top: 4px; }
 
+.wake { flex: none; min-height: 44px; margin-block: -8px; padding: 0 0 0 20px; font-size: 15px; color: var(--muted);
+  background: radial-gradient(circle, var(--line) 5px, transparent 5.5px) left center / 12px 12px no-repeat; }
+.wake[aria-pressed="true"] { color: var(--text);
+  background-image: radial-gradient(circle, #ff6b5e 5px, transparent 5.5px); }
+
 .weather { border-block: 1px solid var(--line); padding: 6px 0; }
 .city select { appearance: none; -webkit-appearance: none; min-height: 44px; padding-right: 22px; color: var(--accent);
   background: linear-gradient(45deg, transparent 50%, var(--accent) 50%) right 6px center / 6px 6px no-repeat,
@@ -71,6 +76,7 @@ form { display: flex; gap: 10px; align-items: center; }
 #input { flex: 1; min-width: 0; height: 56px; padding: 0 18px; border-radius: 28px; background: var(--surface); font-size: 18px; }
 #input::placeholder { color: var(--muted); }
 .mic { flex: none; width: 64px; height: 64px; border-radius: 50%; background: var(--accent); color: #00222a; display: grid; place-items: center; }
+.mic.waiting { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px #ff6b5e; }
 .mic svg { width: 30px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .mic svg rect { fill: currentColor; }
 .mic[aria-pressed="true"] { background: #ff6b5e; animation: pulse 1.4s ease-out infinite; }

@@ -1,0 +1,128 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { afterWakeWord } from '../docs/js/wake.js';
+import { createSpeech } from '../docs/js/speech.js';
+
+test('Minçu sözü ve komutu ayrılır', () => {
+  assert.equal(afterWakeWord('Minçu salon ışığını aç'), 'salon ışığını aç');
+  assert.equal(afterWakeWord('hey Minçu, hava nasıl'), 'hava nasıl');
+  assert.equal(afterWakeWord('min çu ışıkları kapat'), 'ışıkları kapat');
+  assert.equal(afterWakeWord('MİNÇU'), '');
+  assert.equal(afterWakeWord('salon ışığını aç'), null);
+  assert.equal(afterWakeWord('minik su bardağı'), null);
+});
+
+function setup(t) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const log = [];
+  const sessions = [];
+  class Fake {
+    constructor() { sessions.push(this); }
+    start() { this.live = true; }
+    stop() { this.end(); }
+    abort() { setTimeout(() => this.end(), 0); }
+    end(error) {
+      if (!this.live) return;
+      this.live = false;
+      if (error) this.onerror({ error });
+      this.onend();
+    }
+    say(...parts) { this.onresult({ results: parts.map((transcript) => [{ transcript }]) }); }
+  }
+  globalThis.window = { isSecureContext: true, webkitSpeechRecognition: Fake };
+  const speech = createSpeech({
+    onText: (x) => log.push(`text:${x}`), onDone: (x) => log.push(`done:${x}`),
+    onError: (x) => log.push(`error:${x}`), onState: (x) => log.push(x),
+    onWake: () => log.push('wake'), onWakeOff: () => log.push('wakeoff'),
+  });
+  return { speech, log, sessions, last: () => sessions.at(-1), tick: (ms) => t.mock.timers.tick(ms),
+    live: () => sessions.filter((s) => s.live).length };
+}
+
+test('Minçu denmeden söylenen söz hiçbir şey yapmaz', (t) => {
+  const { speech, log, last, tick } = setup(t);
+  speech.setWake(true);
+  last().say('salon ışığını aç');
+  tick(5000);
+  assert.deepEqual(log, ['waiting']);
+});
+
+test('Minçu ile komut bir kez çalışır ve dinleme sürer', (t) => {
+  const { speech, log, last, tick, live } = setup(t);
+  speech.setWake(true);
+  last().say('bugün çok yoruldum', 'Minçu');
+  last().say('bugün çok yoruldum', 'Minçu ışıkları aç');
+  tick(1800);
+  tick(1000);
+  assert.deepEqual(log.filter((x) => /^(done|error|wake)/.test(x)), ['wake', 'done:ışıkları aç']);
+  assert.equal(log.at(-2), 'waiting');
+  assert.equal(live(), 1);
+});
+
+test('oturum komuttan önce biterse sonraki oturumda komut beklenir', (t) => {
+  const { speech, log, last, tick } = setup(t);
+  speech.setWake(true);
+  last().say('Minçu');
+  last().end();
+  tick(1);
+  last().say('hava nasıl');
+  tick(1800);
+  assert.ok(log.includes('done:hava nasıl'));
+});
+
+test('sadece Minçu denirse süre dolunca beklemeye döner', (t) => {
+  const { speech, log, last, tick, live } = setup(t);
+  speech.setWake(true);
+  last().say('Minçu');
+  tick(8000);
+  tick(1000);
+  assert.ok(log.includes('waiting'));
+  assert.ok(!log.some((x) => x.startsWith('done')));
+  assert.equal(live(), 1);
+});
+
+test('dokunarak komut, sürekli dinleme açıkken de kapalıyken de çalışır', (t) => {
+  const { speech, log, last, tick, live } = setup(t);
+  speech.toggle();
+  last().say('menemen tarifi');
+  tick(1800);
+  tick(1000);
+  assert.equal(live(), 0);
+  speech.setWake(true);
+  last().say('eski sohbet');
+  speech.toggle();
+  tick(1);
+  last().say('saat kaç');
+  tick(1800);
+  tick(1000);
+  assert.deepEqual(log.filter((x) => x.startsWith('done')), ['done:menemen tarifi', 'done:saat kaç']);
+  assert.equal(live(), 1);
+});
+
+test('kapatınca yeniden başlamaz, hızlı kapat-aç tek oturum bırakır', (t) => {
+  const { speech, tick, live } = setup(t);
+  speech.setWake(true);
+  speech.setWake(false);
+  tick(5000);
+  assert.equal(live(), 0);
+  speech.setWake(true);
+  speech.setWake(false);
+  speech.setWake(true);
+  tick(1); // eski oturum kapanır
+  tick(300); // yenisi açılır
+  assert.equal(live(), 1);
+});
+
+test('izin yoksa kapanır, internet yoksa seyrekleşerek dener', (t) => {
+  const { speech, log, sessions, last, tick } = setup(t);
+  speech.setWake(true);
+  last().end('network');
+  tick(300);
+  assert.equal(sessions.length, 1);
+  tick(300);
+  assert.equal(sessions.length, 2);
+  last().end('not-allowed');
+  tick(60000);
+  assert.equal(sessions.length, 2);
+  assert.ok(log.includes('wakeoff'));
+});
