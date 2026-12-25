@@ -217,37 +217,48 @@ export function createAmbience() {
     if (!scene) return;
     const { out, sources } = scene;
     scene = null;
+    session();
     out.gain.setTargetAtTime(0, ctx.currentTime, 0.3);
     setTimeout(() => {
       for (const src of sources) src.stop();
       out.disconnect();
     }, 1500);
   }
-  // Tarayıcı, sayfaya dokunulmadan ses çıkarmaya izin vermez.
-  const wake = () => { if (ctx?.state === 'suspended') ctx.resume().catch(() => {}); };
-  document.addEventListener('pointerdown', wake);
-  document.addEventListener('keydown', wake);
+  function open() {
+    if (!Context) return;
+    if (!ctx) {
+      ctx = new Context();
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.connect(ctx.destination);
+      bus = gain(ctx, enabled ? LEVEL[mode] : 0, limiter);
+    }
+    // iPhone, mikrofondan sonra "interrupted" durumunda da kalabiliyor.
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  }
+  // Telefonlar sesi yalnızca dokunuş tamamlanırken açtırır; hava bilgisi gelince geç kalınmış olur.
+  for (const type of ['click', 'touchend', 'keydown']) document.addEventListener(type, open, { capture: true, passive: true });
+  let mic = false;
+  // iPhone'un sessiz anahtarı hava seslerini kesmesin; mikrofon açıkken karışma.
+  const session = () => {
+    try { if (navigator.audioSession) navigator.audioSession.type = scene && !mic ? 'playback' : 'auto'; } catch { /* eski Safari */ }
+  };
 
   return {
     stop,
+    setMic(on) { mic = on; session(); },
     setMode(next) { mode = next; applyLevel(); },
     setEnabled(on) { enabled = on; applyLevel(); },
     play(kind) {
       stop();
-      if (!Context) return;
-      if (!ctx) {
-        ctx = new Context();
-        const limiter = ctx.createDynamicsCompressor();
-        limiter.connect(ctx.destination);
-        bus = gain(ctx, enabled ? LEVEL[mode] : 0, limiter);
-      }
-      wake();
+      open();
+      if (!ctx) return;
       const out = gain(ctx, 0, bus);
       out.gain.setTargetAtTime(0.8, ctx.currentTime, 0.5);
       // Çizim de performance.now() ile ilerler: köpek dağıldıktan sonraki ilk şimşek.
       const now = performance.now() / 1000;
       const flashIn = Math.ceil((now + 1.5) / LIGHTNING_S) * LIGHTNING_S - now;
       scene = { out, sources: buildSound(ctx, out, kind, flashIn) };
+      session();
     },
   };
 }
