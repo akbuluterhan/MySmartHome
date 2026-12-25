@@ -5,7 +5,9 @@
 ## Plan
 
 - **Ekran ve mikrofon:** Eski iPhone X (iOS 16), sürekli şarjda, Safari'de web sayfasını açar.
-- **Hub:** Raspberry Pi veya eski bir laptop üzerinde Home Assistant. Henüz kurulu değil.
+- **Hub:** Mini PC üzerinde Home Assistant, ses tanıma ve Minçu. Henüz alınmadı.
+- **Ekranlar:** Girişte akıllı ayna, mutfakta monitör (en az 17"). Arkalarındaki Raspberry Pi yalnızca sayfayı tam ekran gösterir.
+- **Odalar:** Her odada mikrofon-hoparlör; kamera yok.
 - **Zekâ:** Türkçe istekleri anlamak ve tarif üretmek için sonra Claude API bağlanacak.
 - **Cihazlar:** Akıllı priz ve anahtarlar Home Assistant üzerinden kontrol edilecek. Henüz alınmadı.
 
@@ -13,15 +15,18 @@
 
 - API anahtarı veya Home Assistant jetonu sayfanın içine ya da depoya **konmaz**. Depo herkese açık. Bunlar yalnızca hub'daki sunucuda durur.
 - Sürekli dinleme varsayılan olarak kapalıdır, açıkken ekranda görünür. "Minçu" denmeden duyulan söz gösterilmez ve saklanmaz.
+- Depoya ve sayfaya aile üyelerinin adı, sesi veya fotoğrafı konmaz.
+- Aynada zemin tam siyah kalmalı; yarı geçirgen aynada siyah görünmez.
 - Arayüz metinleri Türkçe.
 - Sayfa iOS 16 Safari'de çalışmalı; hedef ekran 375x812 pt.
 
 ## Durum
 
 1. [x] Web sayfası prototipi (`docs/`): saat, hava, hazır tarifler, sahte cihazlar, konuşma ve yazı
-2. [ ] Home Assistant kurulumu ve gerçek cihazlar
-3. [ ] Hub üzerinden Claude API
-4. [ ] "Minçu" sözünü ses dışarı gitmeden hub'da tanımak (şimdilik tarayıcının konuşma tanıması kullanılıyor)
+2. [x] Minçu'nun yüzü ve animasyonlu hava (`docs/ayna.html`)
+3. [ ] Home Assistant kurulumu ve gerçek cihazlar
+4. [ ] Hub üzerinden Claude API
+5. [ ] "Minçu" sözünü ses dışarı gitmeden hub'da tanımak (şimdilik tarayıcının konuşma tanıması kullanılıyor)
 
 ## Kod
 
@@ -33,6 +38,8 @@ Derleme adımı ve bağımlılık yok; `docs/` düz HTML/CSS/JS (GitHub Pages bu
 - `docs/js/weather.js`: Open-Meteo, anahtarsız
 - `docs/js/speech.js`: Safari konuşma tanıma (tek komut ve sürekli dinleme); HTTPS ister
 - `docs/js/wake.js`: "Minçu" sözünü benzer yazımlardan ve kullanıcının öğrettiği yazımlardan (yalnızca cihazda saklanır) tanır
+- `docs/js/ayna.js`: ayna ekranı; `docs/js/face/`: kafa biçimi (`head.js`), sahneler (`scenes.js`), çizim (`face.js`)
+- `docs/js/shared.js`: telefon ekranı ile aynanın ortak parçaları
 - `docs/js/cities.js`: 81 il ve koordinatları
 
 ```bash

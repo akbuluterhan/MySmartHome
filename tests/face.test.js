@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { sampleHead } from '../docs/js/face/head.js';
+import { faceScene, WEATHER_SCENES } from '../docs/js/face/scenes.js';
+import { describe } from '../docs/js/weather.js';
+
+const points = sampleHead(0.06, 0.08);
+const view = { w: 1.2, h: 1.4 };
+
+test('kafa simetrik ve yeterince dolu', () => {
+  assert.ok(points.length > 300);
+  const left = points.filter((p) => p.x < -0.01).length;
+  const right = points.filter((p) => p.x > 0.01).length;
+  assert.ok(Math.abs(left - right) / points.length < 0.05);
+});
+
+test('bütün sahneler geçerli ve ekranda kalan noktalar üretir', () => {
+  const pose = { yaw: 0.2, pitch: 0.05, lookX: 0.5, lookY: 0, lid: 1, mouth: 1, smile: 1, glow: 1 };
+  const scenes = { yüz: faceScene(points, pose), ...WEATHER_SCENES };
+  for (const [name, scene] of Object.entries(scenes)) {
+    for (const t of [0, 1.3, 77.7]) {
+      let lit = 0;
+      for (let i = 0; i < points.length; i += 1) {
+        const o = {};
+        scene(i, t, view, o);
+        assert.ok(Number.isFinite(o.x + o.y + o.b), name);
+        assert.ok(Math.abs(o.x) < 1.5 && Math.abs(o.y) < 1.65, `${name} ${o.x} ${o.y}`);
+        assert.ok(o.hue === 'ice' || o.hue === 'sun', name);
+        if (o.b > 0.1) lit += 1;
+      }
+      assert.ok(lit > points.length * 0.25, `${name}: ${lit}`);
+    }
+  }
+});
+
+test('her hava kodunun bir sahnesi var', () => {
+  for (const code of [0, 1, 2, 3, 45, 51, 61, 71, 80, 85, 95, 1234]) assert.ok(WEATHER_SCENES[describe(code).kind], code);
+});

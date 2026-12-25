@@ -52,6 +52,6 @@ test('hava cevabı çevrilir', () => {
   });
   assert.equal(w.temp, 8);
   assert.equal(w.text, 'Yağmurlu');
-  assert.deepEqual(w.days[0], { date: '2026-12-25', max: 9, min: 4, rain: 70, text: 'Kapalı', icon: '☁️' });
+  assert.deepEqual(w.days[0], { date: '2026-12-25', max: 9, min: 4, rain: 70, text: 'Kapalı', icon: '☁️', kind: 'cloud' });
   assert.equal(describe(1234).text, 'Bilinmiyor');
 });

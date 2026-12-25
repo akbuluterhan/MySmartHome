@@ -4,12 +4,11 @@ import { listDevices, setDevice } from './devices.js';
 import { fetchWeather } from './weather.js';
 import { parseIntent } from './intent.js';
 import { createSpeech } from './speech.js';
+import { TZ, CITY_KEY, NAMES_KEY, UNCLEAR, rainText, weatherReply, read, write, savedCity, savedNames } from './shared.js';
 import { afterWakeWord, nameFromLesson, LESSONS } from './wake.js';
 
 const $ = (id) => document.getElementById(id);
-const CITY_KEY = 'mincu.city';
 const WAKE_KEY = 'mincu.wake';
-const NAMES_KEY = 'mincu.names';
 const REFRESH_MS = 15 * 60 * 1000;
 
 function el(tag, props = {}, ...children) {
@@ -24,7 +23,6 @@ function reply(text) {
 }
 
 /* Saat */
-const TZ = 'Europe/Istanbul';
 const timeFmt = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
 const dateFmt = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
 function tick() {
@@ -71,11 +69,8 @@ function showRecipeList() {
 }
 
 /* Hava */
-let city = CITIES.find((c) => c.name === 'İstanbul');
+let city = savedCity();
 let homeRequest = 0;
-try {
-  city = CITIES.find((c) => c.name === localStorage.getItem(CITY_KEY)) || city;
-} catch { /* saklama kapalıysa varsayılan şehir */ }
 
 async function refreshHome({ reset = false } = {}) {
   const request = ++homeRequest;
@@ -100,7 +95,6 @@ async function refreshHome({ reset = false } = {}) {
 
 const dayFmt = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', timeZone: 'UTC' });
 const dayName = (date, i) => ['Bugün', 'Yarın'][i] || dayFmt.format(new Date(`${date}T12:00:00Z`));
-const rainText = (rain) => (rain == null ? '' : `, yağış ihtimali %${rain}`);
 
 async function showWeather(where, day = 0) {
   const request = openPanel(where.name, el('p', { className: 'meta', textContent: 'Yükleniyor…' }));
@@ -127,9 +121,7 @@ async function showWeather(where, day = 0) {
       el('span', { className: 'rain', textContent: x.rain == null ? '' : `%${x.rain}`, ariaLabel: 'Yağış ihtimali' }),
       el('span', { textContent: `${x.min}° / ${x.max}°` }))),
     el('p', { className: 'meta', style: 'font-size:13px;margin-top:12px', textContent: 'Mavi yüzde: yağış ihtimali. Veri: Open-Meteo.com' }));
-  reply(tomorrow
-    ? `${where.name}, yarın: ${d.text.toLocaleLowerCase('tr')}, en yüksek ${d.max}°${rainText(d.rain)}.`
-    : `${where.name}: ${w.temp}°, ${w.text.toLocaleLowerCase('tr')}${rainText(d.rain)}.`);
+  reply(weatherReply(where, w, day));
 }
 
 /* Cihazlar */
@@ -149,25 +141,14 @@ async function switchDevices(ids, on) {
 }
 
 /* Adın öğretilen yazımları */
-let learned = [];
-try {
-  const saved = JSON.parse(localStorage.getItem(NAMES_KEY));
-  if (Array.isArray(saved)) learned = saved.filter((x) => typeof x === 'string');
-} catch { /* bozuk ya da kapalı: boş başla */ }
+let learned = savedNames();
 function saveLearned(names) {
   learned = names;
-  try { localStorage.setItem(NAMES_KEY, JSON.stringify(names)); } catch { /* yok say */ }
+  write(NAMES_KEY, JSON.stringify(names));
 }
 const matchName = (text) => afterWakeWord(text, learned);
 
 /* İstekler */
-const UNCLEAR = {
-  negated: 'Tamam, dokunmuyorum.',
-  both: 'Açma ve kapatmayı ayrı ayrı söyler misin?',
-  'no-action': 'Açayım mı, kapatayım mı? Örneğin “salon ışığını aç”.',
-  'not-found': 'Bu cihazı bulamadım.',
-  which: 'Hangisi? Örneğin “salon ışığı” ya da “bütün ışıklar”.',
-};
 function handle(raw) {
   const after = matchName(raw);
   if (after === '') { reply('Efendim?'); return; }
@@ -201,7 +182,7 @@ $('city').append(...CITIES.map((c) => el('option', { value: c.name, textContent:
 $('city').value = city.name;
 $('city').addEventListener('change', (e) => {
   city = CITIES.find((c) => c.name === e.target.value);
-  try { localStorage.setItem(CITY_KEY, city.name); } catch { /* yok say */ }
+  write(CITY_KEY, city.name);
   refreshHome({ reset: true });
 });
 $('weather-card').addEventListener('click', () => { refreshHome(); showWeather(city); });
@@ -236,7 +217,7 @@ const speech = createSpeech({
 });
 
 /* "Minçu" ile uyanma. Tercih saklanır, ama Safari her açılışta bir dokunuş ister. */
-let wakeWanted = false;
+let wakeWanted = read(WAKE_KEY) === '1';
 function showWake(on) {
   $('wake').setAttribute('aria-pressed', on);
   $('wake').textContent = on ? '“Minçu” dinliyor' : '“Minçu” kapalı';
@@ -248,9 +229,6 @@ function setWake(on) {
   showWake(active);
   return active;
 }
-try {
-  wakeWanted = localStorage.getItem(WAKE_KEY) === '1';
-} catch { /* saklama kapalı */ }
 if (wakeWanted) reply('“Minçu” ile uyanmam için ekrana bir kez dokun.');
 
 function toggleWake() {
@@ -258,7 +236,7 @@ function toggleWake() {
   if (setWake(wakeWanted)) reply('“Minçu, salon ışığını aç” diyebilirsin. Mikrofon açık kalır.');
   else if (!wakeWanted) reply('Sürekli dinleme kapandı.');
   else wakeWanted = false;
-  try { localStorage.setItem(WAKE_KEY, wakeWanted ? '1' : '0'); } catch { /* yok say */ }
+  write(WAKE_KEY, wakeWanted ? '1' : '0');
   keepAwake();
 }
 
@@ -283,7 +261,8 @@ function showWakePanel(message) {
     ...(learned.length ? [
       el('p', { className: 'meta', textContent: `Öğrendiğim yazımlar: ${learned.join(', ')}` }),
       button('forget', 'Öğrendiklerini unut', () => { saveLearned([]); lesson = 0; showWakePanel('Unuttum. Baştan öğretebilirsin.'); }),
-    ] : []));
+    ] : []),
+    el('a', { className: 'action', href: 'ayna.html', textContent: 'Yüzümü tam ekran aç' }));
   showWake($('wake').getAttribute('aria-pressed') === 'true');
 }
 function teach(step, heard) {
