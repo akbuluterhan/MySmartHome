@@ -1,6 +1,6 @@
 // Sahneler. Her biri aynı karakterleri (i = 0..n-1) t anında bir yere koyar:
-// out = { x, y, b (parlaklık 0..1), hue ('ice' | 'sun') }. Sahne değişince karakterler süzülerek yer değiştirir.
-import { EYE, MOUTH } from './head.js';
+// out = { x, y, b (parlaklık 0..1), hue (renk adı, face.js'teki COLORS) }. Sahne değişince karakterler süzülerek yer değiştirir.
+import { EYE, MOUTH, EAR } from './head.js';
 
 // Tekrarlanabilir rastgele sayı: karakter hep aynı yolu izler.
 export function noise(i, k = 0) {
@@ -9,65 +9,112 @@ export function noise(i, k = 0) {
 }
 const wrap = (v) => v - Math.floor(v);
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+// a'dan b'ye giderken 0'dan 1'e yumuşak geçiş (a > b de olabilir).
 const step = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
-/* Yüz. pose: { yaw, pitch, lookX, lookY, lid (1 açık), mouth (0..1), smile, glow } */
-function eyeLight(u, v, pose) {
-  // u, v: göz merkezine göre, yarıçap birimi.
+/*
+ * Köpek. pose: { yaw, pitch, roll (baş eğme), lookX, lookY, lid (1 açık), mouth (0..1),
+ * ears (0 sarkık, 1 dik), glow }
+ */
+function eyeLight(u, v, pose, out) {
+  // u, v: göz merkezine göre, yarıçap birimi. İri koyu göz, iki ışıltı, altta ince altın halka.
   const r = Math.hypot(u, v);
-  if (r > 1.12) return null;
-  const top = pose.lid * Math.sqrt(Math.max(0, 1 - u * u));
-  if (v > top * 0.95 || v < -top * 0.8) {
-    return Math.abs(v - (pose.lid < 0.15 ? -0.25 * (1 - u * u) : top)) < 0.2 ? 0.85 : 0.22;
-  }
-  const iris = Math.hypot(u - pose.lookX * 0.4, v - pose.lookY * 0.35);
-  if (Math.hypot(u - pose.lookX * 0.4 + 0.2, v - pose.lookY * 0.35 - 0.24) < 0.15) return 1.1; // ışıltı
-  if (iris < 0.36) return 0; // göz bebeği
-  if (iris < 0.74) return 0.95;
-  return 0.3;
+  if (r > 1.15) return null;
+  const top = pose.lid * 2 - 1; // kapağın indiği yer
+  if (v > top) return Math.abs(v - Math.max(top, -0.3) - 0.12 * (u * u - 0.5)) < 0.13 ? 0.06 : 0.55;
+  if (pose.lid < 0.3) return 0.06;
+  const x = u - pose.lookX * 0.16;
+  const y = v - pose.lookY * 0.14;
+  if (Math.hypot(x + 0.28, y - 0.32) < 0.33) return 1.2;
+  if (Math.hypot(x - 0.32, y + 0.3) < 0.16) return 1;
+  if (r > 0.93) return 0.05;
+  const iris = Math.hypot(x, y);
+  if (iris > 0.66 && iris < 0.86 && y < -0.1) { out.hue = 'sun'; return 0.4; }
+  return 0.02;
 }
 
-function mouthLight(x, y, pose) {
-  const u = x / MOUTH.w;
-  if (Math.abs(u) > 1.05) return null;
-  const line = MOUTH.y + pose.smile * 0.075 * (u * u - 0.35);
-  const gap = pose.mouth * 0.12 * Math.sqrt(Math.max(0, 1 - u * u));
-  const d = Math.abs(y - line);
-  if (d < gap - 0.018) return 0.03;
-  if (d < gap + 0.026) return 0.95;
-  return null;
+// Burundan inen çizgi ve iki yana kıvrılan gülümseme.
+function muzzleLine(x, y) {
+  const a = Math.abs(x);
+  if (a < 0.013 && y < -0.13 && y > MOUTH.y) return true;
+  if (a > MOUTH.w) return false;
+  return Math.abs(y - (MOUTH.y - 0.06 * Math.sin((a / MOUTH.w) * Math.PI * 1.3))) < 0.02;
 }
 
 export function faceScene(points, pose) {
-  const cy = Math.cos(pose.yaw);
-  const sy = Math.sin(pose.yaw);
-  const cp = Math.cos(pose.pitch);
-  const sp = Math.sin(pose.pitch);
   return (i, t, view, out) => {
     const p = points[i];
-    const y0 = p.y < MOUTH.y ? p.y - pose.mouth * 0.05 * step(-1, -0.75, p.y) : p.y;
-    const body = step(-1.05, -0.7, p.y); // omuzlar dönmez
-    const x1 = p.x * cy + p.z * sy;
-    const z1 = p.z * cy - p.x * sy;
-    const y1 = y0 * cp - z1 * sp;
-    const z2 = z1 * cp + y0 * sp;
-    const far = 4 / (4 - z2);
-    out.x = (p.x + (x1 - p.x) * body) * far;
-    out.y = (y0 + (y1 - y0) * body) * far + 0.12;
+    let { x, y, z } = p;
+    const side = x < 0 ? -1 : 1;
+    const open = pose.mouth;
+    out.hue = 'ice';
+
+    if (p.part === 'tongue') {
+      y = MOUTH.y - 0.035 - p.v * open * 0.25;
+      z += p.v * 0.06;
+    } else if (p.part === 'head' && y < MOUTH.y - 0.02 && Math.abs(x) < 0.24 && z > 0.25) {
+      y -= open * 0.13; // alt çene
+    } else if (p.part === 'ear') {
+      // Kulak bağlandığı yerin etrafında kalkar; uçlar hafifçe sallanır.
+      const down = clamp((EAR.y - y) / 0.8);
+      const lift = (pose.ears * 0.42 + Math.sin(t * 1.7 + side) * 0.03 * down) * side;
+      const dx = x - EAR.x * side;
+      const dy = y - EAR.y;
+      x = EAR.x * side + dx * Math.cos(lift) - dy * Math.sin(lift);
+      y = EAR.y + dy * Math.cos(lift) + dx * Math.sin(lift);
+    }
+
+    const still = p.part === 'body' || p.part === 'collar' || p.part === 'tag';
+    const turn = still ? 0.15 : 1; // gövde başla birlikte dönmez
+    const cy = Math.cos(pose.yaw * turn);
+    const sy = Math.sin(pose.yaw * turn);
+    const cp = Math.cos(pose.pitch * turn);
+    const sp = Math.sin(pose.pitch * turn);
+    const x1 = x * cy + z * sy;
+    const z1 = z * cy - x * sy;
+    const y1 = y * cp - z1 * sp;
+    const far = 4 / (4 - z1 * cp - y * sp);
+    const cr = Math.cos(pose.roll * turn);
+    const sr = Math.sin(pose.roll * turn);
+    const pivot = -0.4;
+    out.x = (x1 * cr - (y1 - pivot) * sr) * far * 1.08;
+    out.y = ((y1 - pivot) * cr + x1 * sr + pivot) * far * 1.08 + 0.2;
 
     const nx = p.nx * cy + p.nz * sy;
     const nz = p.nz * cy - p.nx * sy;
-    const key = Math.max(0, -nx * 0.45 + p.ny * 0.5 + nz * 0.62);
+    const key = Math.max(0, -nx * 0.4 + p.ny * 0.48 + nz * 0.68);
     const rim = (1 - clamp(nz)) ** 2;
-    let b = 0.17 + key ** 1.6 * 0.72 + rim * 0.38;
-    if (p.z > 0.2) {
-      const eye = eyeLight((Math.abs(p.x) - EYE.x) * Math.sign(p.x || 1) / EYE.r, (p.y - EYE.y) / EYE.r, pose);
-      const lips = p.y < -0.2 ? mouthLight(p.x, p.y, pose) : null;
-      b = eye ?? lips ?? b;
+    let b = (0.2 + key ** 1.5 * 0.68 + rim * 0.3) * (0.82 + 0.3 * noise(i, 40)); // tüy dokusu
+
+    if (p.part === 'tongue') {
+      out.hue = 'pink';
+      b = open < 0.12 ? 0 : (Math.abs(p.u) < 0.16 ? 0.5 : 0.85);
+    } else if (p.part === 'ear') {
+      out.hue = 'sun';
+      b *= 0.85;
+    } else if (p.part === 'collar') {
+      out.hue = 'pink';
+      b = 0.45 + key * 0.55;
+    } else if (p.part === 'tag') {
+      out.hue = 'sun';
+      b = 0.75 + 0.25 * Math.sin(t * 2 + p.x * 20);
+    } else if (p.part === 'nose') {
+      // Koyu, ıslak burun: üstünde parlak nokta.
+      b = Math.hypot(p.x + 0.035, p.y + 0.012) < 0.032 ? 1.1 : 0.07 + rim * 0.5;
+    } else if (p.part === 'head') {
+      // Bir gözünün çevresi altın rengi yama.
+      if (((p.x - 0.31) / 0.27) ** 2 + ((p.y - 0.19) / 0.31) ** 2 < 1) out.hue = 'sun';
+      if (p.y < 0.4 && p.y > -0.2) {
+        b = eyeLight(((Math.abs(p.x) - EYE.x) * side) / EYE.r, (p.y - EYE.y) / EYE.r, pose, out) ?? b;
+      }
+      // Ağız çevresi beyaz tüylü; ince karakterler sönük kalmasın.
+      const muzzle = 1 - ((p.x / 0.34) ** 2 + ((p.y + 0.24) / 0.27) ** 2);
+      if (muzzle > 0) b = b * 1.25 + 0.22 * step(0, 0.35, muzzle);
+      if (p.z > 0.4 && muzzleLine(p.x, p.y)) b = 0.03;
     }
-    const scan = 0.9 + 0.1 * Math.sin(p.y * 9 - t * 2.4); // eski ekran taraması
-    out.b = b * scan * pose.glow * step(-1.5, -1.05, p.y);
-    out.hue = 'ice';
+    if (p.part === 'body') b *= 0.12 + 0.88 * step(-0.4, -0.72, p.y); // çene altı gölge
+    const scan = 0.92 + 0.08 * Math.sin(p.y * 9 - t * 2.4); // eski ekran taraması
+    out.b = b * scan * pose.glow * step(-1.42, -1, p.y);
   };
 }
 

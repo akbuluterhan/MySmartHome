@@ -15,7 +15,7 @@ test('kafa simetrik ve yeterince dolu', () => {
 });
 
 test('bütün sahneler geçerli ve ekranda kalan noktalar üretir', () => {
-  const pose = { yaw: 0.2, pitch: 0.05, lookX: 0.5, lookY: 0, lid: 1, mouth: 1, smile: 1, glow: 1 };
+  const pose = { yaw: 0.2, pitch: 0.05, lookX: 0.5, lookY: 0, roll: 0.2, lid: 1, mouth: 1, ears: 1, glow: 1 };
   const scenes = { yüz: faceScene(points, pose), ...WEATHER_SCENES };
   for (const [name, scene] of Object.entries(scenes)) {
     for (const t of [0, 1.3, 77.7]) {
@@ -25,7 +25,7 @@ test('bütün sahneler geçerli ve ekranda kalan noktalar üretir', () => {
         scene(i, t, view, o);
         assert.ok(Number.isFinite(o.x + o.y + o.b), name);
         assert.ok(Math.abs(o.x) < 1.5 && Math.abs(o.y) < 1.65, `${name} ${o.x} ${o.y}`);
-        assert.ok(o.hue === 'ice' || o.hue === 'sun', name);
+        assert.ok(['ice', 'sun', 'pink'].includes(o.hue), name);
         if (o.b > 0.1) lit += 1;
       }
       assert.ok(lit > points.length * 0.25, `${name}: ${lit}`);

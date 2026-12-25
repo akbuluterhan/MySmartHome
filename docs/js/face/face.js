@@ -5,15 +5,16 @@ import { faceScene, WEATHER_SCENES, noise } from './scenes.js';
 const GLYPHS = '.:-+=*01MİNÇU#';
 const DIM = 5; // ilk 5 karakter sönük noktalar için
 const LEVELS = 10;
-const COLORS = { ice: [120, 232, 255], sun: [255, 206, 110] };
+const COLORS = { ice: [120, 232, 255], sun: [255, 206, 110], pink: [255, 140, 150] };
 const FRAME_MS = 1000 / 30; // Raspberry Pi için yeterli ve hafif
 const MORPH_S = 1.7;
 
+// pant: dinlenirken ağzın açıklığı; ears: kulakların kalkması; roll: başı yana eğme.
 const POSES = {
-  idle: { glow: 0.8, lid: 0.66, smile: 0.9 },
-  listen: { glow: 1.25, lid: 1, smile: 1.1 },
-  think: { glow: 0.95, lid: 0.6, smile: 0.2 },
-  talk: { glow: 1.1, lid: 0.88, smile: 1.1 },
+  idle: { glow: 0.85, lid: 0.92, ears: 0, roll: 0, pant: 0.4 },
+  listen: { glow: 1.2, lid: 1.05, ears: 1, roll: 0.2, pant: 0 },
+  think: { glow: 0.95, lid: 0.85, ears: 0.45, roll: -0.14, pant: 0 },
+  talk: { glow: 1.1, lid: 1, ears: 0.35, roll: 0, pant: 0.2 },
 };
 
 export function createFace(canvas) {
@@ -70,7 +71,8 @@ export function createFace(canvas) {
     const ease = 1 - Math.exp(-dt * 6);
     const target = POSES[mode];
     pose.glow += (target.glow - pose.glow) * ease;
-    pose.smile += (target.smile - pose.smile) * ease;
+    pose.ears += (target.ears - pose.ears) * ease;
+    pose.roll += (target.roll + (calm ? 0 : Math.sin(t * 0.43) * 0.035) - pose.roll) * ease * 0.6;
     if (t > gaze.until) {
       const wander = mode === 'listen' ? 0.15 : 1;
       gaze = { x: (Math.random() * 2 - 1) * wander, y: (Math.random() * 1.2 - 0.6) * wander, until: t + 1.2 + Math.random() * 3 };
@@ -86,7 +88,8 @@ export function createFace(canvas) {
     const closed = t > blinkAt ? 1 : 0;
     pose.lid += (target.lid * (1 - closed) - pose.lid) * (1 - Math.exp(-dt * 28));
     const speaking = mode === 'talk' ? Math.abs(Math.sin(t * 9) * 0.6 + Math.sin(t * 14.3) * 0.4) : 0;
-    pose.mouth += (speaking - pose.mouth) * (1 - Math.exp(-dt * 20));
+    const pant = target.pant * (calm ? 1 : 0.8 + 0.2 * Math.sin(t * 5));
+    pose.mouth += (Math.max(speaking, pant) - pose.mouth) * (1 - Math.exp(-dt * 20));
   }
 
   const a = { x: 0, y: 0, b: 0, hue: 'ice' };
