@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Ev Asistanı</title>
+  <!-- apple-mobile-web-app-capable bilerek yok: tam ekran modunda konuşma tanıma güvenilir değil. -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <main id="home">
+      <header>
+        <time id="clock">--:--</time>
+        <p id="date"></p>
+      </header>
+
+      <section class="weather" aria-label="Hava durumu">
+        <label class="city">
+          <span class="sr">Şehir</span>
+          <select id="city"></select>
+        </label>
+        <button id="weather-card" class="weather-now" type="button">
+          <span id="w-icon" class="w-icon" aria-hidden="true"></span>
+          <span id="w-temp" class="w-temp">--°</span>
+          <span id="w-text" class="w-text">Yükleniyor…</span>
+        </button>
+      </section>
+
+      <section class="devices-box" aria-labelledby="dev-title">
+        <div class="row">
+          <h2 id="dev-title">Ev <small>deneme, gerçek cihaz bağlı değil</small></h2>
+          <button id="recipes-btn" class="link" type="button">Tarifler</button>
+        </div>
+        <div id="devices" class="devices"></div>
+      </section>
+    </main>
+
+    <section id="panel" class="panel" hidden tabindex="-1" aria-labelledby="panel-title">
+      <div class="row">
+        <h1 id="panel-title"></h1>
+        <button id="panel-close" class="link" type="button">Kapat</button>
+      </div>
+      <div id="panel-body"></div>
+    </section>
+
+    <footer>
+      <p id="reply" role="status">Konuş ya da yaz: “menemen tarifi”</p>
+      <form id="form" autocomplete="off">
+        <input id="input" type="text" enterkeyhint="go" placeholder="Bir şey sor…" aria-label="İstek yaz">
+        <button id="mic" class="mic" type="button" aria-label="Dokun ve konuş" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+      </form>
+    </footer>
+  </div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
