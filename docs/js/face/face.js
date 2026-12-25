@@ -5,7 +5,7 @@ import { faceScene, WEATHER_SCENES, noise } from './scenes.js';
 const GLYPHS = '.:-+=*01MİNÇU#';
 const DIM = 5; // ilk 5 karakter sönük noktalar için
 const LEVELS = 10;
-const COLORS = { ice: [120, 232, 255], sun: [255, 206, 110], pink: [255, 140, 150] };
+const COLORS = { ice: [120, 232, 255], sun: [255, 206, 110], pink: [255, 140, 150], steel: [84, 150, 215], white: [225, 240, 255], leaf: [110, 240, 150] };
 const FRAME_MS = 1000 / 30; // Raspberry Pi için yeterli ve hafif
 const MORPH_S = 1.7;
 
@@ -17,15 +17,28 @@ const POSES = {
   talk: { glow: 1.1, lid: 1, ears: 0.35, roll: 0, pant: 0.2 },
 };
 
+const COUNT = 5200; // hava sahnelerinin karakter sayısı
+// Ciddi yüz başını eğmez, solumaz.
+const CALM = { roll: 0.25, pant: 0 };
+
 export function createFace(canvas) {
   const ctx = canvas.getContext('2d');
-  const points = sampleHead();
+  let count = COUNT;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pose = { yaw: 0, pitch: 0, lookX: 0, lookY: 0, mouth: 0, ...POSES.idle };
-  const face = faceScene(points, pose);
+  const faces = {}; // İlk istendiğinde hesaplanır, sonra saklanır.
+  let who = 'ciddi';
+  function faceOf(name) {
+    if (!faces[name]) {
+      const points = sampleHead(name);
+      count = Math.max(count, points.length);
+      faces[name] = faceScene(points, pose, name);
+    }
+    return faces[name];
+  }
   let mode = 'idle';
   let from = null;
-  let to = face;
+  let to = faceOf(who);
   let morphStart = 0;
   let blinkAt = 2;
   let gaze = { x: 0, y: 0, until: 0 };
@@ -72,7 +85,8 @@ export function createFace(canvas) {
     const target = POSES[mode];
     pose.glow += (target.glow - pose.glow) * ease;
     pose.ears += (target.ears - pose.ears) * ease;
-    pose.roll += (target.roll + (calm ? 0 : Math.sin(t * 0.43) * 0.035) - pose.roll) * ease * 0.6;
+    const manner = who === 'ciddi' ? CALM : { roll: 1, pant: 1 };
+    pose.roll += (target.roll * manner.roll + (calm ? 0 : Math.sin(t * 0.43) * 0.035 * manner.roll) - pose.roll) * ease * 0.6;
     if (t > gaze.until) {
       const wander = mode === 'listen' ? 0.15 : 1;
       gaze = { x: (Math.random() * 2 - 1) * wander, y: (Math.random() * 1.2 - 0.6) * wander, until: t + 1.2 + Math.random() * 3 };
@@ -88,21 +102,21 @@ export function createFace(canvas) {
     const closed = t > blinkAt ? 1 : 0;
     pose.lid += (target.lid * (1 - closed) - pose.lid) * (1 - Math.exp(-dt * 28));
     const speaking = mode === 'talk' ? Math.abs(Math.sin(t * 9) * 0.6 + Math.sin(t * 14.3) * 0.4) : 0;
-    const pant = target.pant * (calm ? 1 : 0.8 + 0.2 * Math.sin(t * 5));
+    const pant = target.pant * manner.pant * (calm ? 1 : 0.8 + 0.2 * Math.sin(t * 5));
     pose.mouth += (Math.max(speaking, pant) - pose.mouth) * (1 - Math.exp(-dt * 20));
   }
 
-  const a = { x: 0, y: 0, b: 0, hue: 'ice' };
-  const b = { x: 0, y: 0, b: 0, hue: 'ice' };
+  const a = { x: 0, y: 0, b: 0, hue: 'ice', size: 1 };
+  const b = { x: 0, y: 0, b: 0, hue: 'ice', size: 1 };
   function draw(t) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const progress = from ? (t - morphStart) / MORPH_S : 1;
     if (progress >= 1) from = null;
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
-    for (let i = 0; i < points.length; i += 1) {
+    for (let i = 0; i < count; i += 1) {
       to(i, t, view, b);
-      let { x, y, hue } = b;
+      let { x, y, hue, size: scale } = b;
       let light = b.b;
       if (from) {
         const delay = noise(i, 30) * 0.4;
@@ -114,13 +128,13 @@ export function createFace(canvas) {
         x = a.x + (x - a.x) * e + Math.cos(angle) * drift;
         y = a.y + (y - a.y) * e + Math.sin(angle) * drift;
         light = a.b + (light - a.b) * e;
-        if (e < 0.5) hue = a.hue;
+        if (e < 0.5) { hue = a.hue; scale = a.size; }
       }
       if (light < 0.04) continue;
       const level = Math.min(LEVELS - 1, Math.floor(light * LEVELS));
       const flicker = Math.floor(t * (mode === 'think' ? 9 : 0.6) + noise(i, 32) * 10);
       const pick = noise(i, 33 + (flicker % 50));
-      const size = Math.round(cell * points[i].size);
+      const size = Math.round(cell * scale);
       const glyph = light < 0.28 ? Math.floor(pick * DIM) : DIM + Math.floor(pick * (GLYPHS.length - DIM));
       ctx.drawImage(atlas[hue], glyph * cell, level * cell, cell, cell,
         Math.round(cx + x * view.scale - size / 2), Math.round(cy - y * view.scale - size / 2), size, size);
@@ -150,7 +164,13 @@ export function createFace(canvas) {
 
   return {
     setMode(next) { mode = next; gaze.until = 0; },
-    showFace: () => show(face),
+    showFace: () => show(faceOf(who)),
+    // Hava ekrandaysa yalnızca sonraki yüzü değiştirir.
+    setCharacter(name) {
+      const visible = to === faces[who];
+      who = name;
+      if (visible) show(faceOf(who));
+    },
     showWeather: (kind) => show(WEATHER_SCENES[kind] || WEATHER_SCENES.cloud),
   };
 }

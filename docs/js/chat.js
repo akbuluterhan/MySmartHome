@@ -5,7 +5,15 @@ const KEEP = 12; // Hatırlanan son mesaj sayısı
 const FORGET_MS = 10 * 60 * 1000;
 const TIMEOUT_MS = 60000;
 
-const PERSONA = `Sen Minçu'sun: evdeki akıllı aynada yaşayan, sevimli, neşeli ve meraklı bir köpek. Ev halkıyla Türkçe sohbet ediyorsun.
+const CHILD = 'Bir çocukla konuşuyorsun: neşeli, sabırlı ve oyuncu ol, basit kelimeler kullan, merakını besle. Kişisel bilgi sorma, sır saklamasını isteme.';
+const WHO = {
+  ciddi: "Sen Minçu'sun: bu evin yapay zekâ asistanı. Sakin, zeki, nazik ve güvenilirsin; ince bir mizahın var ama şaklabanlık yapmazsın. Doğrudan ve net konuşursun.",
+  kopek: `Evin asistanısın ve şu an sevimli, meraklı bir köpeksin. ${CHILD}`,
+  kedi: `Evin asistanısın ve şu an akıllı, biraz nazlı, oyuncu bir kedisin. ${CHILD}`,
+  panda: `Evin asistanısın ve şu an yumuşacık, sakin, bambu seven bir pandasın. ${CHILD}`,
+  ejderha: `Evin asistanısın ve şu an iyi kalpli, cesur, hayal gücü geniş küçük bir ejderhasın. Korkutucu olma. ${CHILD}`,
+};
+const RULES = `Ev halkıyla Türkçe sohbet ediyorsun.
 - Yanıtın sesli okunacak: düz yazı kullan; başlık, liste, emoji ve biçimlendirme kullanma.
 - Kısa konuş, çoğu zaman bir ile üç cümle. Masal veya hikâye istenirse en çok 150 kelime.
 - Seni bir çocuk dinliyor olabilir: her zaman çocuğa uygun, nazik ve anlaşılır konuş. Tehlikeli bir şey sorulursa bir büyüğe danışmasını söyle.
@@ -67,6 +75,7 @@ export function createChat(claude, now = Date.now) {
   let history = [];
   let last = 0;
   let running = null;
+  let speaker = 'ciddi';
 
   async function send(input) {
     running?.abort();
@@ -86,12 +95,13 @@ export function createChat(claude, now = Date.now) {
   return {
     ready: ready.then(Boolean),
     stop: () => running?.abort(),
-    async ask(text, context = '') {
-      if (now() - last > FORGET_MS) history = [];
+    async ask(text, context = '', who = 'ciddi') {
+      if (now() - last > FORGET_MS || who !== speaker) history = [];
+      speaker = who;
       last = now();
       const recent = [...history, { role: 'user', content: text }];
       const [first, ...rest] = recent;
-      const input = [{ role: 'user', content: `${PERSONA}\n${context}\n\nSana söylenen: ${first.content}` }, ...rest];
+      const input = [{ role: 'user', content: `${WHO[who]}\n${RULES}\n${context}\n\nSana söylenen: ${first.content}` }, ...rest];
       const answer = plain(await send(input));
       if (!answer) throw new Error('boş yanıt');
       history = [...recent, { role: 'assistant', content: answer }].slice(-KEEP);

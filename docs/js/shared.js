@@ -12,9 +12,11 @@ export function write(key, value) {
   try { localStorage.setItem(key, value); } catch { /* saklama kapalı: sayfa yine çalışır */ }
 }
 export const savedCity = () => CITIES.find((c) => c.name === read(CITY_KEY)) || CITIES.find((c) => c.name === 'İstanbul');
-export function savedNames() {
+export const KIDS_KEY = 'mincu.kids';
+export const ANIMAL_KEY = 'mincu.animal';
+export function savedNames(key = NAMES_KEY) {
   try {
-    const names = JSON.parse(read(NAMES_KEY));
+    const names = JSON.parse(read(key));
     return Array.isArray(names) ? names.filter((x) => typeof x === 'string') : [];
   } catch { return []; }
 }
