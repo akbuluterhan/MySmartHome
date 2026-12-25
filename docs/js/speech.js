@@ -1,7 +1,5 @@
 // Safari'nin konuşma tanıması (webkitSpeechRecognition). HTTPS ve açık "Dikte" ayarı ister.
 // İki kullanım: düğmeye dokunup tek komut, ya da "Minçu" sözünü bekleyen sürekli dinleme.
-import { afterWakeWord } from './wake.js';
-
 const ERRORS = {
   'not-allowed': 'Mikrofon izni verilmedi. Adres çubuğundaki aA → Web Sitesi Ayarları → Mikrofon’dan izin ver.',
   'service-not-allowed': 'Konuşma tanıma kapalı. iPhone Ayarlar → Genel → Klavye → Dikteyi Etkinleştir’i aç.',
@@ -16,15 +14,24 @@ const MAX_MS = 15000; // Tek komutun üst sınırı.
 const RETRY_MS = 300;
 const MAX_RETRY_MS = 30000;
 
+// Tarayıcının bütün tahminleri; en olasısı başta.
+function transcripts(results) {
+  const list = Array.from(results);
+  const count = Math.max(...list.map((r) => r.length || 1));
+  return Array.from({ length: count }, (_, k) => list.map((r) => (r[k] || r[0]).transcript).join(' ').trim());
+}
+
 /*
+ * match(text): uyandırma sözünden sonraki komut, söz yoksa null.
  * onState: 'off' | 'waiting' (Minçu bekleniyor) | 'listening' (komut dinleniyor)
  * onWake: uyandırma sözü duyuldu; onWakeOff: sürekli dinleme hatayla kapandı.
  */
-export function createSpeech({ onText, onDone, onError, onState, onWake, onWakeOff }) {
+export function createSpeech({ match, onText, onDone, onError, onState, onWake, onWakeOff }) {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   let wake = false; // sürekli dinleme açık mı
   let armed = false; // şu an komut mu dinleniyor
   let rec = null;
+  let onHeard = null; // Doluysa söz komut değil, ad dersi: ham metin buraya gider.
   let command = '';
   let retry = RETRY_MS;
   let restartTimer;
@@ -58,6 +65,8 @@ export function createSpeech({ onText, onDone, onError, onState, onWake, onWakeO
   function finish() {
     const text = command;
     const wasArmed = armed;
+    const deliver = onHeard || onDone;
+    onHeard = null;
     armed = false;
     command = '';
     clearTimeout(silenceTimer);
@@ -67,7 +76,7 @@ export function createSpeech({ onText, onDone, onError, onState, onWake, onWakeO
       rec.ignore = true;
       rec.abort();
     }
-    if (text) onDone(text);
+    if (text) deliver(text);
     else if (wasArmed) onError(ERRORS['no-speech']);
   }
 
@@ -80,14 +89,16 @@ export function createSpeech({ onText, onDone, onError, onState, onWake, onWakeO
     let heard = false;
     session.lang = 'tr-TR';
     session.interimResults = true;
+    session.maxAlternatives = 5;
     session.continuous = wake;
 
     session.onresult = (e) => {
       if (session.ignore) return;
       heard = true;
       retry = RETRY_MS;
-      const text = Array.from(e.results, (r) => r[0].transcript).join(' ').trim();
-      const after = afterWakeWord(text);
+      const guesses = transcripts(e.results);
+      const text = guesses[0];
+      const after = onHeard ? null : guesses.map(match).find((x) => x !== null) ?? null;
       if (!startedArmed && after === null) return; // Bize söylenmedi: gösterme, saklama.
       if (!armed) {
         arm(COMMAND_MS);
@@ -118,6 +129,7 @@ export function createSpeech({ onText, onDone, onError, onState, onWake, onWakeO
           finish();
         } else if (armed && !wake) {
           armed = false;
+          onHeard = null;
           clearTimeout(armedTimer);
           publishState();
           onError(ERRORS[errorCode] || ERRORS['no-speech']);
@@ -144,6 +156,7 @@ export function createSpeech({ onText, onDone, onError, onState, onWake, onWakeO
   function stopAll() {
     wake = false;
     armed = false;
+    onHeard = null;
     command = '';
     clearTimeout(restartTimer);
     clearTimeout(silenceTimer);
@@ -155,24 +168,29 @@ export function createSpeech({ onText, onDone, onError, onState, onWake, onWakeO
     publishState();
   }
 
+  // Komut dinlemeyi başlatır ya da bitirir.
+  function toggle(heard = null) {
+    if (armed) {
+      finish();
+      return;
+    }
+    if (!available()) return;
+    command = '';
+    onHeard = heard;
+    arm(MAX_MS);
+    if (rec) {
+      // Bekleme oturumunu kapat; onend temiz bir komut oturumu açar.
+      rec.ignore = true;
+      rec.abort();
+    } else {
+      listen();
+    }
+  }
+
   return {
-    // Mikrofon düğmesi: komut dinlemeyi başlatır ya da bitirir.
-    toggle() {
-      if (armed) {
-        finish();
-        return;
-      }
-      if (!available()) return;
-      command = '';
-      arm(MAX_MS);
-      if (rec) {
-        // Bekleme oturumunu kapat; onend temiz bir komut oturumu açar.
-        rec.ignore = true;
-        rec.abort();
-      } else {
-        listen();
-      }
-    },
+    toggle: () => toggle(),
+    // Ad dersi: duyulan ham metni komut olarak çalıştırmadan verir.
+    hear: (callback) => toggle(callback),
     // "Minçu" düğmesi. Safari dokunma istediği için bir dokunuştan çağrılmalı.
     setWake(on) {
       if (!on) {
