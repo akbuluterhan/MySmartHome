@@ -1,17 +1,46 @@
-// Uyandırma sözü: "Minçu". Konuşma tanıma bu adı sözlükte bulamadığı için farklı yazabilir;
-// gerçek denemede başka bir yazım çıkarsa buraya eklenir (normalize() edilmiş hâliyle).
+// Uyandırma sözü: "Minçu". Konuşma tanıma bu adı sözlükte bulamayıp benzer bir şey yazar.
+// İki yoldan tanırız: yazımı "mincu"ya çok yakın olanlar ve kullanıcının sesiyle öğretilenler.
 import { normalize } from './text.js';
 
-const ONE_WORD = new Set(['mincu', 'minco', 'minchu', 'mincho', 'minju', 'minsu', 'mincuu']);
-const TWO_WORDS = new Set(['min cu', 'min co', 'min su', 'mini cu', 'min chu']);
+const NAME = 'mincu';
+const MAX_LEARNED_WORDS = 3;
+const COMMON = new Set(['evet', 'hayir', 'tamam', 'merhaba', 'bunu', 'sunu', 'simdi', 'sonra', 'benim', 'senin', 'icin', 'nasil', 'neden', 'hadi', 'peki', 'yani', 'cunku', 'ince', 'inci', 'mini', 'minik']);
+
+// Birbirine karışan sesleri birleştirir: ç/ş/j → c, o → u.
+const soundKey = (word) => word.replace(/ch|sh|[sj]/g, 'c').replace(/o/g, 'u').replace(/(.)\1+/g, '$1');
+
+function withinOneEdit(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i += 1;
+  const restA = a.slice(i);
+  const restB = b.slice(i);
+  return restA.slice(1) === restB.slice(1) || restA.slice(1) === restB || restA === restB.slice(1);
+}
+
+function soundsLikeName(words) {
+  const key = soundKey(words.join(''));
+  // Bölünmüş yazımda ("min çu", "mini su") tam eşleşme ara; "Mine su istedi" uyandırmasın.
+  if (words.length > 1) return key === NAME || key === 'minicu';
+  return !COMMON.has(words[0]) && withinOneEdit(key, NAME);
+}
+
+function wakeSize(keys, i, learned) {
+  for (let size = MAX_LEARNED_WORDS; size > 0; size -= 1) {
+    if (i + size <= keys.length && learned.includes(keys.slice(i, i + size).join(' '))) return size;
+  }
+  if (soundsLikeName([keys[i]])) return 1;
+  if (i + 1 < keys.length && soundsLikeName([keys[i], keys[i + 1]])) return 2;
+  return 0;
+}
 
 // Söz geçmiyorsa null; geçiyorsa ondan sonraki komut (boş olabilir).
-export function afterWakeWord(text) {
-  const words = text.trim().split(/\s+/);
+export function afterWakeWord(text, learned = []) {
+  const words = text.trim().split(/\s+/).filter((w) => normalize(w));
   const keys = words.map(normalize);
   let command = null;
   for (let i = 0; i < words.length; i += 1) {
-    const size = ONE_WORD.has(keys[i]) ? 1 : TWO_WORDS.has(`${keys[i]} ${keys[i + 1]}`) ? 2 : 0;
+    const size = wakeSize(keys, i, learned);
     if (size) {
       command ??= [];
       i += size - 1;
@@ -20,4 +49,26 @@ export function afterWakeWord(text) {
     }
   }
   return command && command.join(' ');
+}
+
+// Öğretirken söylenecekler. Ad cümle içinde farklı yazılabildiği için ikisi cümledir;
+// `until`, adın bittiği yeri gösteren kelimedir.
+export const LESSONS = [
+  { say: 'Minçu', until: null },
+  { say: 'Minçu hava nasıl', until: /^hava/ },
+  { say: 'Minçu ışıkları aç', until: /^isik/ },
+];
+
+// Duyulan cümleden adın yazımını çıkarır; öğrenmeye uygun değilse null.
+export function nameFromLesson(heard, { until }) {
+  let words = normalize(heard).split(' ').filter(Boolean);
+  if (until) {
+    const end = words.findIndex((w) => until.test(w));
+    if (end < 1) return null;
+    words = words.slice(0, end);
+  }
+  const phrase = words.join(' ');
+  if (!words.length || words.length > MAX_LEARNED_WORDS || phrase.length < 4) return null;
+  if (COMMON.has(phrase)) return null; // Günlük konuşmada durmadan uyanmasın.
+  return phrase;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterWakeWord } from '../docs/js/wake.js';
+import { afterWakeWord, nameFromLesson, LESSONS } from '../docs/js/wake.js';
 import { createSpeech } from '../docs/js/speech.js';
 
 test('Minçu sözü ve komutu ayrılır', () => {
@@ -31,6 +31,7 @@ function setup(t) {
   }
   globalThis.window = { isSecureContext: true, webkitSpeechRecognition: Fake };
   const speech = createSpeech({
+    match: (x) => afterWakeWord(x),
     onText: (x) => log.push(`text:${x}`), onDone: (x) => log.push(`done:${x}`),
     onError: (x) => log.push(`error:${x}`), onState: (x) => log.push(x),
     onWake: () => log.push('wake'), onWakeOff: () => log.push('wakeoff'),
@@ -125,4 +126,46 @@ test('izin yoksa kapanır, internet yoksa seyrekleşerek dener', (t) => {
   tick(60000);
   assert.equal(sessions.length, 2);
   assert.ok(log.includes('wakeoff'));
+});
+
+test('benzer yazımlar tanınır, günlük sözler uyandırmaz', () => {
+  for (const x of ['Mincu', 'minço', 'Minju', 'minşu', 'münçu', 'inçu', 'mini çu', 'Min su', 'pinçu']) {
+    assert.equal(afterWakeWord(`${x} hava nasıl`), 'hava nasıl', x);
+  }
+  for (const x of ['minik su bardağı', 'ince bulgur', 'inci küpe', 'menü ne', 'mumcu geldi', 'minibüs geç kaldı',
+    'bugün hava durumu nasıl', 'mutfak ışığını aç', 'bunu sonra yaparız', 'onuncu kat', 'Mine su istedi', 'annem su içti', 'bin lira', 'boncuk dizdim']) {
+    assert.equal(afterWakeWord(x), null, x);
+  }
+});
+
+test('ad dersi: duyulan yazım cümleden çıkarılır ve sonra tanınır', () => {
+  assert.equal(nameFromLesson('Bim çok', LESSONS[0]), 'bim cok');
+  assert.equal(nameFromLesson('ilk çift hava nasıl', LESSONS[1]), 'ilk cift');
+  assert.equal(nameFromLesson('hava nasıl', LESSONS[1]), null);
+  assert.equal(nameFromLesson('tamam', LESSONS[0]), null);
+  assert.equal(nameFromLesson('bir iki üç dört beş', LESSONS[0]), null);
+  assert.equal(afterWakeWord('İlk çift salon ışığını aç', ['ilk cift']), 'salon ışığını aç');
+  assert.equal(afterWakeWord('ilk çifte bak', ['ilk cift']), null);
+});
+
+test('ad ikinci tahminde geçse de uyanır', (t) => {
+  const { speech, log, last, tick } = setup(t);
+  speech.setWake(true);
+  last().onresult({ results: [[{ transcript: 'bim çok saat kaç' }, { transcript: 'minçu saat kaç' }]] });
+  tick(1800);
+  assert.ok(log.includes('done:saat kaç'));
+});
+
+test('ad dersinde duyulan söz komut olarak çalışmaz', (t) => {
+  const { speech, log, last, tick, live } = setup(t);
+  speech.setWake(true);
+  let heard;
+  speech.hear((x) => { heard = x; });
+  tick(1);
+  last().say('minçu ışıkları aç');
+  tick(1800);
+  tick(1000);
+  assert.equal(heard, 'minçu ışıkları aç');
+  assert.ok(!log.some((x) => x.startsWith('done')));
+  assert.equal(live(), 1);
 });

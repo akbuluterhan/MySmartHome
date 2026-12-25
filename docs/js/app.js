@@ -4,11 +4,12 @@ import { listDevices, setDevice } from './devices.js';
 import { fetchWeather } from './weather.js';
 import { parseIntent } from './intent.js';
 import { createSpeech } from './speech.js';
-import { afterWakeWord } from './wake.js';
+import { afterWakeWord, nameFromLesson, LESSONS } from './wake.js';
 
 const $ = (id) => document.getElementById(id);
 const CITY_KEY = 'mincu.city';
 const WAKE_KEY = 'mincu.wake';
+const NAMES_KEY = 'mincu.names';
 const REFRESH_MS = 15 * 60 * 1000;
 
 function el(tag, props = {}, ...children) {
@@ -147,6 +148,18 @@ async function switchDevices(ids, on) {
   reply(`${names.join(', ')} ${on ? 'açıldı' : 'kapandı'}.`);
 }
 
+/* Adın öğretilen yazımları */
+let learned = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(NAMES_KEY));
+  if (Array.isArray(saved)) learned = saved.filter((x) => typeof x === 'string');
+} catch { /* bozuk ya da kapalı: boş başla */ }
+function saveLearned(names) {
+  learned = names;
+  try { localStorage.setItem(NAMES_KEY, JSON.stringify(names)); } catch { /* yok say */ }
+}
+const matchName = (text) => afterWakeWord(text, learned);
+
 /* İstekler */
 const UNCLEAR = {
   negated: 'Tamam, dokunmuyorum.',
@@ -156,7 +169,7 @@ const UNCLEAR = {
   which: 'Hangisi? Örneğin “salon ışığı” ya da “bütün ışıklar”.',
 };
 function handle(raw) {
-  const after = afterWakeWord(raw);
+  const after = matchName(raw);
   if (after === '') { reply('Efendim?'); return; }
   const text = after ?? raw;
   const intent = parseIntent(text, listDevices());
@@ -207,6 +220,7 @@ $('form').addEventListener('submit', (e) => {
 });
 
 const speech = createSpeech({
+  match: matchName,
   onText: (t) => { $('input').value = t; },
   onDone: (t) => { $('input').value = ''; handle(t); },
   onError: reply,
@@ -226,6 +240,8 @@ let wakeWanted = false;
 function showWake(on) {
   $('wake').setAttribute('aria-pressed', on);
   $('wake').textContent = on ? '“Minçu” dinliyor' : '“Minçu” kapalı';
+  const button = $('wake-toggle'); // Yalnızca Minçu paneli açıkken var.
+  if (button) button.textContent = on ? 'Sürekli dinlemeyi kapat' : 'Sürekli dinlemeyi aç';
 }
 function setWake(on) {
   const active = speech.setWake(on);
@@ -237,17 +253,58 @@ try {
 } catch { /* saklama kapalı */ }
 if (wakeWanted) reply('“Minçu” ile uyanmam için ekrana bir kez dokun.');
 
-$('wake').addEventListener('click', () => {
+function toggleWake() {
   wakeWanted = $('wake').getAttribute('aria-pressed') !== 'true';
   if (setWake(wakeWanted)) reply('“Minçu, salon ışığını aç” diyebilirsin. Mikrofon açık kalır.');
   else if (!wakeWanted) reply('Sürekli dinleme kapandı.');
   else wakeWanted = false;
   try { localStorage.setItem(WAKE_KEY, wakeWanted ? '1' : '0'); } catch { /* yok say */ }
   keepAwake();
-});
+}
+
+/* Minçu paneli: sürekli dinleme ve ad dersi */
+let lesson = 0;
+function showWakePanel(message) {
+  const step = LESSONS[lesson];
+  const button = (id, textContent, onClick) => {
+    const b = el('button', { type: 'button', id, className: 'action', textContent });
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  openPanel('Minçu',
+    el('p', { className: 'meta', textContent: 'Açıkken mikrofon sürekli dinler, adını duyunca uyanır. Ses, yazıya çevrilmek için Apple’a veya Google’a gidebilir.' }),
+    button('wake-toggle', '', toggleWake),
+    el('h2', { textContent: 'Adımı öğret' }),
+    el('p', { textContent: message || 'Beni duymuyorsa adımı sesinle öğret. Üç kısa söz yeter.' }),
+    button('teach', `${lesson + 1}/${LESSONS.length} Dokun ve de: “${step.say}”`, () => {
+      $('input').value = '';
+      speech.hear((heard) => teach(step, heard));
+    }),
+    ...(learned.length ? [
+      el('p', { className: 'meta', textContent: `Öğrendiğim yazımlar: ${learned.join(', ')}` }),
+      button('forget', 'Öğrendiklerini unut', () => { saveLearned([]); lesson = 0; showWakePanel('Unuttum. Baştan öğretebilirsin.'); }),
+    ] : []));
+  showWake($('wake').getAttribute('aria-pressed') === 'true');
+}
+function teach(step, heard) {
+  $('input').value = '';
+  const name = nameFromLesson(heard, step);
+  if (!name) {
+    showWakePanel(`“${heard}” duydum, adımı ayıramadım. Aynı sözü tekrar dener misin?`);
+    reply('Olmadı, bir daha deneyelim.');
+    return;
+  }
+  const known = afterWakeWord(name, learned) !== null;
+  if (!known) saveLearned([...learned, name]);
+  lesson = (lesson + 1) % LESSONS.length;
+  const result = `“${name}” duydum, ${known ? 'zaten tanıyorum' : 'artık bu da benim adım'}.`;
+  showWakePanel(lesson ? `${result} Sıradaki:` : `${result} Ders bitti, şimdi sürekli dinlemeyi açıp dene.`);
+  reply(result);
+}
+$('wake').addEventListener('click', () => showWakePanel());
 // Önce çalışır (capture): dokunulan düğmenin kendi cevabı bu mesajın üstüne yazılır.
 document.addEventListener('click', (e) => {
-  if (e.target.closest('#wake')) return;
+  if (e.target.closest('#wake-toggle')) return;
   if (wakeWanted && $('wake').getAttribute('aria-pressed') !== 'true' && setWake(true)) {
     if ($('mic').getAttribute('aria-pressed') !== 'true') reply('“Minçu” diye seslenebilirsin.');
   }

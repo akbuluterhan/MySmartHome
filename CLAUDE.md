@@ -32,7 +32,7 @@ Derleme adımı ve bağımlılık yok; `docs/` düz HTML/CSS/JS (GitHub Pages bu
 - `docs/js/recipes.js`: hazır tarifler
 - `docs/js/weather.js`: Open-Meteo, anahtarsız
 - `docs/js/speech.js`: Safari konuşma tanıma (tek komut ve sürekli dinleme); HTTPS ister
-- `docs/js/wake.js`: "Minçu" sözünü ve yanlış yazımlarını tanır
+- `docs/js/wake.js`: "Minçu" sözünü benzer yazımlardan ve kullanıcının öğrettiği yazımlardan (yalnızca cihazda saklanır) tanır
 - `docs/js/cities.js`: 81 il ve koordinatları
 
 ```bash
