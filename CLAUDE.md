@@ -25,7 +25,7 @@
 1. [x] Web sayfası prototipi (`docs/`): saat, hava, hazır tarifler, sahte cihazlar, konuşma ve yazı
 2. [x] Minçu'nun yüzü (karakterlerden oluşan sevimli bir köpek) ve animasyonlu hava (`docs/ayna.html`)
 3. [ ] Home Assistant kurulumu ve gerçek cihazlar
-4. [ ] Hub üzerinden Claude API
+4. [ ] Hub üzerinden Claude API (sohbet ve bilinmeyen tarifler claude.ai'deki deneme sayfasında, açan kişinin hesabıyla çalışıyor; canlı sayfada kapalı)
 5. [ ] "Minçu" sözünü ses dışarı gitmeden hub'da tanımak (şimdilik tarayıcının konuşma tanıması kullanılıyor)
 
 ## Kod
@@ -39,6 +39,8 @@ Derleme adımı ve bağımlılık yok; `docs/` düz HTML/CSS/JS (GitHub Pages bu
 - `docs/js/speech.js`: Safari konuşma tanıma (tek komut ve sürekli dinleme); HTTPS ister
 - `docs/js/wake.js`: "Minçu" sözünü benzer yazımlardan ve kullanıcının öğrettiği yazımlardan (yalnızca cihazda saklanır) tanır
 - `docs/js/ayna.js`: ayna ekranı; `docs/js/face/`: köpeğin biçimi (`head.js`), sahneler (`scenes.js`), çizim (`face.js`)
+- `docs/js/chat.js`: sohbet ve tarif üretme; `window.claude` yoksa kapalıdır, hub gelince sunucuya bağlanacak
+- `docs/js/ambience.js`: hava animasyonlarının sesleri (dosya yok, Web Audio ile üretilir)
 - `docs/js/shared.js`: telefon ekranı ile aynanın ortak parçaları
 - `docs/js/cities.js`: 81 il ve koordinatları
 

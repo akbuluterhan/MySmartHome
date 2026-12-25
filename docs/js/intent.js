@@ -87,3 +87,8 @@ export function parseIntent(text, devices) {
   if (/\bsaat\b/.test(q)) return { type: 'time' };
   return { type: 'unknown' };
 }
+
+// "Karlı bir masal anlat" hava, "saat neden 24" saat sorusu değildir: sohbet açıksa Claude yanıtlar.
+const CHAT = /^(masal|hikaye|fikra|saka|bilmece|siir|sarki|neden|niye|nicin|nedir|kimdir)/;
+export const isChat = (text, intent) =>
+  ['weather', 'time', 'recipe'].includes(intent.type) && normalize(text).split(' ').some((w) => CHAT.test(w));
