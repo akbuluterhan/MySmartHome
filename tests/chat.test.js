@@ -35,7 +35,7 @@ test('uzun sohbette kişilik korunur, istek kısa kalır ve soruyla başlar', as
   for (let i = 0; i < 20; i++) await chat.ask(`soru ${i}`);
   const { input } = calls.at(-1);
   assert.ok(input.length <= 13);
-  assert.match(input[0].content, /^Sen Minçu/);
+  assert.match(input[0].content, /^Sen Minçu.*asistanı/);
   input.forEach((m, i) => assert.equal(m.role, i % 2 ? 'assistant' : 'user'));
 });
 
@@ -87,4 +87,13 @@ test('masal ve neden soruları sohbete, komutlar yerine gider', () => {
   assert.ok(!chatty('menemen tarifi'));
   assert.ok(!chatty('salon ışığını aç'));
   assert.equal(parseIntent('evde yumurta ve patates var ne yapayım', devices).type, 'unknown');
+});
+
+test('kimlik değişince kişilik değişir, eski konuşma taşınmaz', async () => {
+  const { calls, claude } = fake(() => 'Tamam.');
+  const chat = createChat(claude);
+  await chat.ask('merhaba');
+  await chat.ask('masal anlat', '', 'panda');
+  assert.equal(calls[1].input.length, 1);
+  assert.match(calls[1].input[0].content, /pandasın.*çocukla/);
 });

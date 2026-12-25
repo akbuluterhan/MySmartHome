@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="ayna.css">
 </head>
 <body data-mode="idle">
-  <canvas id="face" role="img" aria-label="Karakterlerden oluşan sevimli köpek Minçu"></canvas>
+  <canvas id="face" role="img" aria-label="Minçu’nun yüzü"></canvas>
 
   <header>
     <time id="clock">--:--</time>
@@ -32,6 +32,15 @@
     <input id="input" type="text" enterkeyhint="go" placeholder="Hava nasıl?" aria-label="İstek yaz">
     <button id="wake" type="button" aria-pressed="false">“Minçu” kapalı</button>
     <button id="sound" type="button" aria-pressed="true">Ses açık</button>
+    <label><span class="sr">Minçu’nun yüzü</span>
+      <select id="who">
+        <option value="ciddi">Robot</option>
+        <option value="kopek">Köpek</option>
+        <option value="kedi">Kedi</option>
+        <option value="panda">Panda</option>
+        <option value="ejderha">Ejderha</option>
+      </select>
+    </label>
     <label><span class="sr">Hava örneği</span>
       <select id="demo">
         <option value="">Hava örneği</option>

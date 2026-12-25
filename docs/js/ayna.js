@@ -4,7 +4,8 @@ import { fetchWeather } from './weather.js';
 import { parseIntent, isChat } from './intent.js';
 import { createSpeech } from './speech.js';
 import { afterWakeWord } from './wake.js';
-import { TZ, UNCLEAR, weatherReply, savedCity, savedNames } from './shared.js';
+import { TZ, UNCLEAR, weatherReply, savedCity, savedNames, read, write, KIDS_KEY, ANIMAL_KEY } from './shared.js';
+import { CHARACTERS, ANIMALS, parseCharacter } from './characters.js';
 import { createChat, chatError, sentences } from './chat.js';
 import { createAmbience } from './ambience.js';
 import { createFace } from './face/face.js';
@@ -18,6 +19,7 @@ const el = (tag, textContent, ...children) => {
 };
 const WEATHER_MS = 16000;
 const QUIET_MS = 6000;
+const KIDS_MS = 5 * 60 * 1000; // Bu kadar sessizlikten sonra ciddi yüze döner.
 
 const face = createFace($('face'));
 const ambience = createAmbience();
@@ -45,6 +47,46 @@ function setMode(mode) {
   document.body.dataset.mode = mode;
   face.setMode(mode);
   ambience.setMode(mode);
+}
+
+/* Kimlik: varsayılan ciddi yüz, çocuklar isterse bir hayvan */
+let who = 'ciddi';
+let kids = savedNames(KIDS_KEY);
+let kidsTimer;
+function become(name) {
+  who = name;
+  if (name !== 'ciddi') write(ANIMAL_KEY, name);
+  $('who').value = name;
+  $('face').setAttribute('aria-label', `Minçu’nun yüzü: ${CHARACTERS[name].label}`);
+  face.setCharacter(name);
+  stayAwhile();
+}
+function stayAwhile() {
+  clearTimeout(kidsTimer);
+  if (who === 'ciddi') return;
+  kidsTimer = setTimeout(() => (document.body.dataset.mode === 'idle' ? become('ciddi') : stayAwhile()), KIDS_MS);
+}
+// Söz kimlikle ilgiliyse gereğini yapar; başka istek kalmadıysa true döner.
+function changeCharacter(text) {
+  const wish = parseCharacter(text, kids);
+  if (!wish || (wish.type === 'leave' && who === 'ciddi')) return false; // “İyi geceler” o zaman sıradan bir söz
+  showFace();
+  if (wish.type === 'learn') {
+    kids = wish.names;
+    write(KIDS_KEY, JSON.stringify(kids));
+    say(kids.length ? 'Adları yalnızca bu cihaza kaydettim. “Ben” deyip adını söyleyince hayvan arkadaşı gelir.' : 'Kayıtlı adları sildim.');
+    return true;
+  }
+  if (wish.type === 'leave') {
+    become('ciddi');
+    say(/gece/i.test(text) ? 'İyi geceler.' : CHARACTERS.ciddi.hello);
+    return true;
+  }
+  const last = read(ANIMAL_KEY);
+  become(wish.name || (ANIMALS.includes(last) ? last : 'kopek'));
+  if (wish.rest) return false;
+  say(CHARACTERS[who].hello);
+  return true;
 }
 
 /* Konuşma: cihazda Türkçe ses varsa sesli, yoksa yalnızca ağız ve yazı. */
@@ -116,6 +158,8 @@ function say(text, parts = [text]) {
     line = new SpeechSynthesisUtterance(part.replace(/°/g, ' derece').replace(/%(\d+)/g, 'yüzde $1'));
     if (voice) line.voice = voice;
     line.lang = 'tr-TR';
+    line.pitch = CHARACTERS[who].voice.pitch;
+    line.rate = CHARACTERS[who].voice.rate;
     line.onstart = () => {
       started = true;
       if (id !== sayId) return;
@@ -211,7 +255,7 @@ async function talk(text, wantsRecipe) {
       else say('Bunun tarifini bulamadım. Yemeğin adını tekrar söyler misin?');
       return;
     }
-    const answer = await chat.ask(text, `Şu an ${dateFmt.format(new Date())}, saat ${timeFmt.format(new Date())}.`);
+    const answer = await chat.ask(text, `Şu an ${dateFmt.format(new Date())}, saat ${timeFmt.format(new Date())}.`, who);
     if (mine === request) say(answer, sentences(answer));
   } catch (e) {
     if (mine === request) say(chatError(e));
@@ -222,6 +266,8 @@ async function talk(text, wantsRecipe) {
 async function handle(raw) {
   const after = afterWakeWord(raw, learned);
   const text = after ?? raw;
+  stayAwhile();
+  if (changeCharacter(text)) return;
   const intent = parseIntent(text, listDevices());
   if (chatty && (intent.type === 'unknown' || intent.type === 'recipe-unknown' || isChat(text, intent))) {
     talk(text, intent.type === 'recipe-unknown');
@@ -303,7 +349,7 @@ $('sound').addEventListener('click', () => {
     return;
   }
   showSound(turkishVoice() === null ? 'missing' : '');
-  say(trouble ? TROUBLE[trouble][1] : 'Hav hav! Sesim geliyor mu?');
+  say(trouble ? TROUBLE[trouble][1] : CHARACTERS[who].test);
 });
 $('controls').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -311,6 +357,12 @@ $('controls').addEventListener('submit', (e) => {
   $('input').value = '';
   $('input').blur();
   handle(text);
+});
+$('who').addEventListener('change', (e) => {
+  e.target.blur();
+  showFace();
+  become(e.target.value);
+  say(CHARACTERS[who].hello);
 });
 $('demo').addEventListener('change', (e) => {
   const { value } = e.target;
