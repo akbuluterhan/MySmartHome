@@ -66,6 +66,15 @@ function showSound(problem = trouble) {
   $('sound').setAttribute('aria-pressed', sound && !trouble);
   $('sound').textContent = !sound ? 'Ses kapalı' : trouble ? TROUBLE[trouble][0] : 'Ses açık';
 }
+// iPhone ilk sözü yalnızca dokunuş sırasında başlatır: sessiz bir sözle izni baştan al.
+if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)) {
+  document.addEventListener('click', () => {
+    if (!window.speechSynthesis) return;
+    const opener = new SpeechSynthesisUtterance(' ');
+    opener.volume = 0;
+    speechSynthesis.speak(opener);
+  }, { capture: true, once: true });
+}
 let sayId = 0;
 let sayTimer;
 let voicing = false; // Kendi sesini "Minçu" sanıp uyanmasın.
@@ -250,6 +259,7 @@ const speech = createSpeech({
   onDone: handle,
   onError: say,
   onState: (state) => {
+    ambience.setMic(state !== 'off');
     const on = state === 'listening';
     $('mic').setAttribute('aria-pressed', on);
     if (on) {
@@ -277,7 +287,11 @@ function stir() {
 for (const type of ['pointermove', 'pointerdown', 'keydown', 'focusin']) document.addEventListener(type, stir);
 
 $('mic').addEventListener('click', () => speech.toggle());
-$('wake').addEventListener('click', () => showWake(speech.setWake($('wake').getAttribute('aria-pressed') !== 'true')));
+$('wake').addEventListener('click', () => {
+  const on = speech.setWake($('wake').getAttribute('aria-pressed') !== 'true');
+  showWake(on);
+  if (on) $('say').textContent = learned.length ? '“Minçu, hava nasıl?” de.' : '“Minçu, hava nasıl?” de. Duymazsam telefon ekranında adımı öğret.';
+});
 $('sound').addEventListener('click', () => {
   sound = !sound;
   ambience.setEnabled(sound);
