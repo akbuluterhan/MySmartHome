@@ -1,21 +1,21 @@
 // Open-Meteo: API anahtarı istemez.
 const CODES = [
-  [[0], 'Açık', '☀️'],
-  [[1], 'Az bulutlu', '🌤️'],
-  [[2], 'Parçalı bulutlu', '⛅'],
-  [[3], 'Kapalı', '☁️'],
-  [[45, 48], 'Sisli', '🌫️'],
-  [[51, 53, 55, 56, 57], 'Çiseleme', '🌦️'],
-  [[61, 63, 65, 66, 67], 'Yağmurlu', '🌧️'],
-  [[71, 73, 75, 77], 'Karlı', '🌨️'],
-  [[80, 81, 82], 'Sağanak', '🌧️'],
-  [[85, 86], 'Kar sağanağı', '🌨️'],
-  [[95, 96, 99], 'Fırtınalı', '⛈️'],
+  [[0], 'Açık', '☀️', 'clear'],
+  [[1], 'Az bulutlu', '🌤️', 'partly'],
+  [[2], 'Parçalı bulutlu', '⛅', 'partly'],
+  [[3], 'Kapalı', '☁️', 'cloud'],
+  [[45, 48], 'Sisli', '🌫️', 'fog'],
+  [[51, 53, 55, 56, 57], 'Çiseleme', '🌦️', 'rain'],
+  [[61, 63, 65, 66, 67], 'Yağmurlu', '🌧️', 'rain'],
+  [[71, 73, 75, 77], 'Karlı', '🌨️', 'snow'],
+  [[80, 81, 82], 'Sağanak', '🌧️', 'rain'],
+  [[85, 86], 'Kar sağanağı', '🌨️', 'snow'],
+  [[95, 96, 99], 'Fırtınalı', '⛈️', 'storm'],
 ];
 
 export function describe(code) {
   const hit = CODES.find(([codes]) => codes.includes(code));
-  return hit ? { text: hit[1], icon: hit[2] } : { text: 'Bilinmiyor', icon: '🌡️' };
+  return hit ? { text: hit[1], icon: hit[2], kind: hit[3] } : { text: 'Bilinmiyor', icon: '🌡️', kind: 'cloud' };
 }
 
 export function parseForecast(json) {
@@ -25,6 +25,7 @@ export function parseForecast(json) {
     feels: Math.round(current.apparent_temperature),
     wind: Math.round(current.wind_speed_10m),
     humidity: Math.round(current.relative_humidity_2m),
+    night: current.is_day === 0,
     ...describe(current.weather_code),
     days: daily.time.map((date, i) => ({
       date,
@@ -41,7 +42,7 @@ export async function fetchWeather(city) {
   url.search = new URLSearchParams({
     latitude: city.lat,
     longitude: city.lon,
-    current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m',
+    current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
     timezone: 'Europe/Istanbul',
     forecast_days: '5',

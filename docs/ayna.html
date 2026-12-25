@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Minçu’nun yüzü</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="ayna.css">
+</head>
+<body data-mode="idle">
+  <canvas id="face" role="img" aria-label="Karakterlerden oluşan sevimli köpek Minçu"></canvas>
+
+  <header>
+    <time id="clock">--:--</time>
+    <p id="date"></p>
+  </header>
+
+  <section id="weather" class="weather" hidden aria-label="Hava durumu">
+    <p id="w-temp" class="temp"></p>
+    <p id="w-text"></p>
+    <ul id="w-days"></ul>
+  </section>
+
+  <section id="recipe" class="recipe" hidden aria-label="Tarif"></section>
+
+  <p id="say" class="say" role="status"></p>
+
+  <!-- Aynada fare olmayacağı için birkaç saniye dokunulmayınca gizlenir. -->
+  <form id="controls" autocomplete="off">
+    <button id="mic" type="button" aria-pressed="false">Konuş</button>
+    <input id="input" type="text" enterkeyhint="go" placeholder="Hava nasıl?" aria-label="İstek yaz">
+    <button id="wake" type="button" aria-pressed="false">“Minçu” kapalı</button>
+    <button id="sound" type="button" aria-pressed="true">Ses açık</button>
+    <label><span class="sr">Hava örneği</span>
+      <select id="demo">
+        <option value="">Hava örneği</option>
+        <option value="clear">Güneş</option>
+        <option value="night">Gece</option>
+        <option value="partly">Parçalı bulut</option>
+        <option value="cloud">Bulut</option>
+        <option value="fog">Sis</option>
+        <option value="rain">Yağmur</option>
+        <option value="snow">Kar</option>
+        <option value="storm">Fırtına</option>
+      </select>
+    </label>
+    <a href="index.html">Telefon ekranı</a>
+  </form>
+  <script type="module" src="js/ayna.js"></script>
+</body>
+</html>
