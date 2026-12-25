@@ -29,30 +29,30 @@ function body(x, y, z) {
 const collar = (x, y, z) => Math.max(rod(x, y, z, [0, -0.4, -0.2], [0, -1.2, -0.2], 0.42), Math.abs(y + 0.68) - 0.055);
 const tag = (x, y, z) => egg(x, y, z, 0, -0.82, 0.27, 0.1, 0.1, 0.04);
 
-/* Ciddi yüz: keskin hatlı bir yüz, alnı ve yanları saran miğfer, kulaklarda halkalar. */
-function calmFace(x, y, z) {
-  let d = egg(x, y, z, 0, 0.24, -0.06, 0.5, 0.62, 0.58);
-  d = join(d, egg(x, y, z, 0, -0.3, 0.08, 0.36, 0.34, 0.42), 0.16);
-  d = join(d, egg(x, y, z, 0, -0.56, 0.36, 0.13, 0.09, 0.12), 0.12);
-  d = join(d, ball(x, y, z, 0.29, 0, 0.27, 0.13), 0.14);
-  d = cut(d, egg(x, y, z, 0.2, 0.11, 0.6, 0.15, 0.09, 0.13), 0.07);
-  d = join(d, rod(x, y, z, [0.07, 0.2, 0.53], [0.35, 0.27, 0.34], 0.045), 0.06);
-  d = join(d, rod(x, y, z, [0, 0.2, 0.5], [0, -0.08, 0.62], 0.035), 0.08);
-  d = join(d, egg(x, y, z, 0, -0.1, 0.61, 0.075, 0.045, 0.07), 0.05);
-  return join(d, egg(x, y, z, 0, -0.32, 0.46, 0.14, 0.05, 0.05), 0.06);
+/* Ciddi yüz: bir robot. Pürüzsüz metal maske, arkasında koyu kafatası, yuvarlak mercek gözler, mekanik boyun. */
+function mask(x, y, z) {
+  let d = egg(x, y, z, 0, 0.24, -0.04, 0.5, 0.6, 0.57);
+  d = join(d, egg(x, y, z, 0, -0.26, 0.06, 0.34, 0.36, 0.44), 0.22);
+  d = join(d, rod(x, y, z, [0, 0.3, 0.5], [0, -0.06, 0.585], 0.035), 0.08); // düz burun sırtı
+  d = cut(d, ball(x, y, z, 0.2, 0.12, 0.62, 0.17), 0.04); // göz yuvası
+  d = cut(d, egg(x, y, z, 0.36, -0.2, 0.42, 0.1, 0.24, 0.16), 0.1); // çökük yanak
+  const edge = (len(x / 0.43, (y - 0.08) / 0.7) - 1) * 0.42;
+  return Math.max(d, edge);
 }
-function helmet(x, y, z) {
-  const shell = join(egg(x, y, z, 0, 0.23, -0.08, 0.57, 0.68, 0.66), rod(x, y, z, [0, 0.62, 0.42], [0, 0.88, -0.1], 0.05), 0.08);
-  const jaw = egg(x, y, z, 0, -0.26, -0.02, 0.47, 0.42, 0.44);
-  // Yüz açıklığı: üstte ortası aşağı inen bir alın çizgisi, yanlarda çeneye daralan kenar.
-  const opening = Math.max(y - 0.33 - x * 0.62, x - 0.41 - Math.min(0, y + 0.05) * 0.35);
-  return Math.max(join(shell, jaw, 0.1), -opening);
+function shell(x, y, z) {
+  const back = egg(x, y, z, 0, 0.26, -0.14, 0.54, 0.63, 0.6);
+  return join(back, egg(x, y, z, 0, -0.24, -0.06, 0.38, 0.36, 0.42), 0.14);
 }
-const disc = (x, y, z) => Math.max(len(y - 0.08, z + 0.02) - 0.2, Math.abs(x - 0.6) - 0.07);
-function armor(x, y, z) {
-  const neck = rod(x, y, z, [0, -0.4, -0.16], [0, -1.2, -0.2], 0.27);
-  return join(neck, egg(x, y, z, 0, -1.5, -0.2, 1.02, 0.55, 0.42), 0.16);
+const lens = (x, y, z) => ball(x, y, z, 0.2, 0.12, 0.4, 0.105);
+const disc = (x, y, z) => Math.max(len(y - 0.08, z + 0.08) - 0.17, Math.abs(x - 0.55) - 0.07);
+function neck(x, y, z) {
+  const ring = 0.018 * Math.cos(y * 70);
+  return rod(x, y, z, [0, -0.4, -0.14], [0, -1.2, -0.18], 0.17 + ring) * 0.7;
 }
+const piston = (x, y, z) => Math.min(
+  rod(x, y, z, [0.26, -0.4, -0.04], [0.33, -1.15, -0.08], 0.028),
+  rod(x, y, z, [0.29, -0.76, -0.06], [0.33, -1.15, -0.08], 0.055));
+const armor = (x, y, z) => egg(x, y, z, 0, -1.5, -0.2, 1.0, 0.52, 0.42);
 
 /* Köpek */
 const EAR = { x: 0.5, y: 0.56 }; // kulağın başa bağlandığı, etrafında döndüğü yer
@@ -130,10 +130,10 @@ const oval = (x, y, cy, rx, ry) => (x / rx) ** 2 + ((y - cy) / ry) ** 2 < 1;
  */
 export const MODELS = {
   ciddi: {
-    parts: { head: calmFace, helmet, disc, armor },
-    eye: { x: 0.2, y: 0.115, r: 0.125 },
-    mouth: { y: -0.32, w: 0.15 },
-    detail: (x, y) => Math.abs(x) < 0.42 && y < 0.5 && y > -0.62,
+    parts: { head: mask, shell, lens, disc, neck, piston, armor },
+    eye: { x: 0.2, y: 0.12, r: 0.125 },
+    mouth: { y: -0.36, w: 0.13 },
+    detail: (x, y) => oval(x, y, 0.08, 0.44, 0.71),
   },
   kopek: {
     parts: { head: dogHead, nose: dogNose, ear: dogEar, body, collar, tag },

@@ -17,7 +17,7 @@ test('hayvan çağırma', () => {
 });
 
 test('hayvanlarla ilgili sorular yüzü değiştirmez', () => {
-  for (const t of ['köpekler neden havlar', 'bana kedi masalı anlat', 'ejderha gerçek mi', 'pandalar ne yer', 'hava nasıl', 'salon ışığını aç']) assert.equal(parse(t), null, t);
+  for (const t of ['köpekler neden havlar', 'bana kedi masalı anlat', 'ejderha gerçek mi', 'pandalar ne yer', 'hava nasıl', 'robot süpürge ne işe yarar', 'salon ışığını aç']) assert.equal(parse(t), null, t);
 });
 
 test('çocuk adını söyleyince', () => {
@@ -32,6 +32,6 @@ test('ad kaydetme ve ciddi yüze dönme', () => {
   assert.deepEqual(parse('Çocuklar: Deniz, Umut ve Ege'), { type: 'learn', names: ['Deniz', 'Umut', 'Ege'] });
   assert.deepEqual(parse('çocuklar:'), { type: 'learn', names: [] });
   assert.equal(parse('çocuklar uyudu mu'), null);
-  for (const t of ['ciddi ol', 'normal yüzüne dön', 'görüşürüz', 'ciddi']) assert.equal(parse(t).type, 'leave', t);
+  for (const t of ['ciddi ol', 'robot ol', 'normal yüzüne dön', 'görüşürüz', 'ciddi']) assert.equal(parse(t).type, 'leave', t);
   assert.equal(parse('büyük salon ışığını aç'), null);
 });
