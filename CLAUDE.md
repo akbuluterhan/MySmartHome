@@ -40,6 +40,7 @@ Derleme adımı ve bağımlılık yok; `docs/` düz HTML/CSS/JS (GitHub Pages bu
 - `docs/js/wake.js`: "Minçu" sözünü benzer yazımlardan ve kullanıcının öğrettiği yazımlardan (yalnızca cihazda saklanır) tanır
 - `docs/js/ayna.js`: ayna ekranı; `docs/js/face/`: köpeğin biçimi (`head.js`), sahneler (`scenes.js`), çizim (`face.js`)
 - `docs/js/chat.js`: sohbet ve tarif üretme; `window.claude` yoksa kapalıdır, hub gelince sunucuya bağlanacak
+- `docs/js/ambience.js`: hava animasyonlarının sesleri (dosya yok, Web Audio ile üretilir)
 - `docs/js/shared.js`: telefon ekranı ile aynanın ortak parçaları
 - `docs/js/cities.js`: 81 il ve koordinatları
 

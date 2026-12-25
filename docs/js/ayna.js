@@ -6,6 +6,7 @@ import { createSpeech } from './speech.js';
 import { afterWakeWord } from './wake.js';
 import { TZ, UNCLEAR, weatherReply, savedCity, savedNames } from './shared.js';
 import { createChat, chatError, sentences } from './chat.js';
+import { createAmbience } from './ambience.js';
 import { createFace } from './face/face.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,6 +20,7 @@ const WEATHER_MS = 16000;
 const QUIET_MS = 6000;
 
 const face = createFace($('face'));
+const ambience = createAmbience();
 const learned = savedNames();
 const chat = createChat(window.claude);
 let chatty = false;
@@ -42,6 +44,7 @@ function tick() {
 function setMode(mode) {
   document.body.dataset.mode = mode;
   face.setMode(mode);
+  ambience.setMode(mode);
 }
 
 /* Konuşma: cihazda Türkçe ses varsa sesli, yoksa yalnızca ağız ve yazı. */
@@ -50,7 +53,7 @@ let trouble = ''; // '' | 'missing' | 'blocked': ses açıkken neden duyulmuyor
 let line; // Chrome konuşma bitmeden nesneyi silmesin diye burada tutulur.
 const TROUBLE = {
   missing: ['Türkçe ses yok', 'Bu cihazda Türkçe ses yüklü değil. Cihazın ayarlarından Türkçe konuşma sesi ekleyip tarayıcıyı yeniden aç.'],
-  blocked: ['Ses çıkmıyor', 'Tarayıcı sesi başlatamadı. Bu düğmeye tekrar dokun; olmazsa sayfayı Chrome’da aç.'],
+  blocked: ['Ses çıkmıyor', 'Tarayıcı sesi başlatamadı. Bu düğmeyle sesi kapatıp aç; olmazsa sayfayı Chrome’da aç.'],
 };
 // Türkçe ses; liste tümüyle boşsa (bazı telefonlar) seçimi cihaza bırakmak için undefined, yoksa null.
 function turkishVoice() {
@@ -136,6 +139,11 @@ function showFace() {
   $('recipe').hidden = true;
   document.body.dataset.view = 'face';
   face.showFace();
+  ambience.stop();
+}
+function showScene(kind) {
+  face.showWeather(kind);
+  ambience.play(kind);
 }
 
 const dayName = (date, i) => ['Bugün', 'Yarın'][i] || dayFmt.format(new Date(`${date}T12:00:00Z`));
@@ -159,7 +167,7 @@ async function showWeather(where, day) {
   $('w-days').replaceChildren(...w.days.slice(0, 4).map((x, i) => el('li', `${dayName(x.date, i)}  ${x.min}° / ${x.max}°`)));
   $('weather').hidden = false;
   document.body.dataset.view = 'weather';
-  face.showWeather(!day && w.night && kind === 'clear' ? 'night' : kind);
+  showScene(!day && w.night && kind === 'clear' ? 'night' : kind);
   say(weatherReply(where, w, day));
   backTimer = setTimeout(showFace, WEATHER_MS);
 }
@@ -271,8 +279,8 @@ for (const type of ['pointermove', 'pointerdown', 'keydown', 'focusin']) documen
 $('mic').addEventListener('click', () => speech.toggle());
 $('wake').addEventListener('click', () => showWake(speech.setWake($('wake').getAttribute('aria-pressed') !== 'true')));
 $('sound').addEventListener('click', () => {
-  // Sorun varken dokunmak kapatmaz, yeniden dener.
-  sound = !sound || Boolean(trouble);
+  sound = !sound;
+  ambience.setEnabled(sound);
   hush();
   if (!sound) {
     setMode('idle');
@@ -296,7 +304,7 @@ $('demo').addEventListener('change', (e) => {
   e.target.value = '';
   e.target.blur();
   showFace();
-  face.showWeather(value);
+  showScene(value);
   $('say').textContent = `Örnek: ${label}`;
   hush();
   setMode('idle');

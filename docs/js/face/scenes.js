@@ -189,6 +189,7 @@ function sunBehindCloud(i, t, out) {
   if (out.y < 0.5 && out.x < 0.95) out.b = 0;
 }
 
+export const LIGHTNING_S = 2.7; // şimşek aralığı; gök gürültüsü de buna uyar
 const SCENES = {
   clear: (i, t, view, out) => sun(i, t, out, 0, 0.4, 1.05),
   night: (i, t, view, out) => moon(i, t, out),
@@ -205,7 +206,7 @@ const SCENES = {
   rain: (i, t, view, out) => (share(i, 0.55) ? cloud(i, t, out, 0.68) : rain(i, t, view, out, 0.75)),
   snow: (i, t, view, out) => (share(i, 0.55) ? cloud(i, t, out, 0.68) : snow(i, t, view, out)),
   storm: (i, t, view, out) => {
-    const flash = wrap(t / 2.7) < 0.09 || (wrap(t / 2.7) > 0.14 && wrap(t / 2.7) < 0.2);
+    const flash = wrap(t / LIGHTNING_S) < 0.09 || (wrap(t / LIGHTNING_S) > 0.14 && wrap(t / LIGHTNING_S) < 0.2);
     if (share(i, 0.5)) {
       cloud(i, t, out, 0.68);
       out.b *= flash ? 1.3 : 0.6;
