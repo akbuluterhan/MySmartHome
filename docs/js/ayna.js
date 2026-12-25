@@ -1,10 +1,11 @@
 import { RECIPES } from './recipes.js';
 import { listDevices, setDevice } from './devices.js';
 import { fetchWeather } from './weather.js';
-import { parseIntent } from './intent.js';
+import { parseIntent, isChat } from './intent.js';
 import { createSpeech } from './speech.js';
 import { afterWakeWord } from './wake.js';
 import { TZ, UNCLEAR, weatherReply, savedCity, savedNames } from './shared.js';
+import { createChat, chatError, sentences } from './chat.js';
 import { createFace } from './face/face.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,6 +20,12 @@ const QUIET_MS = 6000;
 
 const face = createFace($('face'));
 const learned = savedNames();
+const chat = createChat(window.claude);
+let chatty = false;
+chat.ready.then((on) => {
+  chatty = on;
+  if (on) $('input').placeholder = 'Bana bir şey sor';
+});
 let request = 0; // Geç gelen cevap yeni isteği ezmesin.
 let backTimer;
 
@@ -41,37 +48,46 @@ function setMode(mode) {
 let sound = true;
 let sayId = 0;
 let sayTimer;
-function say(text) {
-  sayId += 1;
+let voicing = false; // Kendi sesini "Minçu" sanıp uyanmasın.
+function say(text, parts = [text]) {
+  hush();
   const id = sayId;
-  $('say').textContent = text;
+  const synth = window.speechSynthesis;
   setMode('talk');
-  clearTimeout(sayTimer);
-  const rest = () => {
+  const next = (i) => {
     if (id !== sayId) return;
     clearTimeout(sayTimer);
-    setMode('idle');
-    sayTimer = setTimeout(() => { if (id === sayId) $('say').textContent = ''; }, 7000);
+    if (i === parts.length) {
+      voicing = false;
+      setMode('idle');
+      sayTimer = setTimeout(() => { if (id === sayId) $('say').textContent = ''; }, 7000);
+      return;
+    }
+    const part = parts[i];
+    $('say').textContent = part;
+    let done = false;
+    const rest = () => { if (!done) { done = true; next(i + 1); } };
+    // Ses motoru bitiş haber vermezse de ağız kapansın.
+    const guess = 900 + part.length * 75;
+    const voice = synth?.getVoices().find((v) => v.lang.toLowerCase().startsWith('tr'));
+    voicing = Boolean(sound && voice);
+    if (voicing) {
+      const line = new SpeechSynthesisUtterance(part.replace(/°/g, ' derece').replace(/%(\d+)/g, 'yüzde $1'));
+      line.voice = voice;
+      line.lang = 'tr-TR';
+      line.onend = rest;
+      line.onerror = rest;
+      synth.speak(line);
+      sayTimer = setTimeout(rest, guess * 2 + 2000);
+    } else {
+      sayTimer = setTimeout(rest, guess);
+    }
   };
-  // Ses motoru bitiş haber vermezse de ağız kapansın.
-  const guess = 900 + text.length * 75;
-  const synth = window.speechSynthesis;
-  const voice = synth?.getVoices().find((v) => v.lang.toLowerCase().startsWith('tr'));
-  synth?.cancel();
-  if (sound && voice) {
-    const line = new SpeechSynthesisUtterance(text.replace(/°/g, ' derece').replace(/%(\d+)/g, 'yüzde $1'));
-    line.voice = voice;
-    line.lang = 'tr-TR';
-    line.onend = rest;
-    line.onerror = rest;
-    synth.speak(line);
-    sayTimer = setTimeout(rest, guess * 2 + 2000);
-  } else {
-    sayTimer = setTimeout(rest, guess);
-  }
+  next(0);
 }
 function hush() {
   sayId += 1;
+  voicing = false;
   clearTimeout(sayTimer);
   window.speechSynthesis?.cancel();
 }
@@ -79,6 +95,7 @@ function hush() {
 /* Görünümler */
 function showFace() {
   request += 1;
+  chat.stop();
   clearTimeout(backTimer);
   $('weather').hidden = true;
   $('recipe').hidden = true;
@@ -116,7 +133,7 @@ function showRecipe(r) {
   showFace();
   $('recipe').replaceChildren(
     el('h1', r.name),
-    el('p', `${r.minutes} dakika, ${r.serves} kişilik`),
+    el('p', [r.minutes && `${r.minutes} dakika`, r.serves && `${r.serves} kişilik`].filter(Boolean).join(', ')),
     el('h2', 'Malzemeler'),
     el('p', r.ingredients.join(', ')),
     el('h2', 'Yapılışı'),
@@ -127,11 +144,37 @@ function showRecipe(r) {
   say(`${r.name} tarifi ekranda. Kapatmak için “kapat” de.`);
 }
 
+/* Sohbet */
+async function talk(text, wantsRecipe) {
+  showFace();
+  hush();
+  const mine = request;
+  setMode('think');
+  $('say').textContent = wantsRecipe ? 'Tarif düşünüyorum…' : 'Düşünüyorum…';
+  try {
+    if (wantsRecipe) {
+      const recipe = await chat.recipe(text);
+      if (mine !== request) return;
+      if (recipe) showRecipe(recipe);
+      else say('Bunun tarifini bulamadım. Yemeğin adını tekrar söyler misin?');
+      return;
+    }
+    const answer = await chat.ask(text, `Şu an ${dateFmt.format(new Date())}, saat ${timeFmt.format(new Date())}.`);
+    if (mine === request) say(answer, sentences(answer));
+  } catch (e) {
+    if (mine === request) say(chatError(e));
+  }
+}
+
 /* İstekler */
 async function handle(raw) {
   const after = afterWakeWord(raw, learned);
   const text = after ?? raw;
   const intent = parseIntent(text, listDevices());
+  if (chatty && (intent.type === 'unknown' || intent.type === 'recipe-unknown' || isChat(text, intent))) {
+    talk(text, intent.type === 'recipe-unknown');
+    return;
+  }
   if (intent.type === 'weather') { showWeather(intent.city || savedCity(), intent.day); return; }
   if (intent.type === 'recipe') { showRecipe(RECIPES.find((r) => r.id === intent.id)); return; }
   if (intent.type === 'home') { showFace(); say('Buradayım.'); return; }
@@ -159,7 +202,7 @@ function showWake(on) {
   document.body.classList.toggle('waking', on);
 }
 const speech = createSpeech({
-  match: (t) => afterWakeWord(t, learned),
+  match: (t) => (voicing ? null : afterWakeWord(t, learned)),
   onText: (t) => { $('say').textContent = t; },
   onDone: handle,
   onError: say,
@@ -167,6 +210,8 @@ const speech = createSpeech({
     const on = state === 'listening';
     $('mic').setAttribute('aria-pressed', on);
     if (on) {
+      request += 1; // Bekleyen cevap, yeni söze karışmasın.
+      chat.stop();
       hush();
       setMode('listen');
       $('say').textContent = 'Dinliyorum…';
