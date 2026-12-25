@@ -1,5 +1,6 @@
 // Karakterleri tuvale çizer; yüzün hâlini ve sahne geçişlerini yönetir.
 import { sampleHead } from './head.js';
+import { beingScene, createLight } from './being.js';
 import { faceScene, WEATHER_SCENES, noise } from './scenes.js';
 
 const GLYPHS = '.:-+=*01MİNÇU#';
@@ -18,15 +19,16 @@ const POSES = {
 };
 
 const COUNT = 5200; // hava sahnelerinin karakter sayısı
-// Ciddi yüz başını eğmez, solumaz.
-const CALM = { roll: 0.25, pant: 0 };
+const FLOW = { idle: 0.7, listen: 1.1, think: 3.4, talk: 1.5 }; // ışığın akış hızı
 
 export function createFace(canvas) {
   const ctx = canvas.getContext('2d');
   let count = COUNT;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const pose = { yaw: 0, pitch: 0, lookX: 0, lookY: 0, mouth: 0, ...POSES.idle };
-  const faces = {}; // İlk istendiğinde hesaplanır, sonra saklanır.
+  const pose = { yaw: 0, pitch: 0, lookX: 0, lookY: 0, mouth: 0, voice: 0, open: 0, flow: 0, ...POSES.idle };
+  const light = createLight(ctx);
+  const being = beingScene(pose);
+  const faces = { ciddi: being }; // İlk istendiğinde hesaplanır, sonra saklanır.
   let who = 'ciddi';
   function faceOf(name) {
     if (!faces[name]) {
@@ -85,8 +87,7 @@ export function createFace(canvas) {
     const target = POSES[mode];
     pose.glow += (target.glow - pose.glow) * ease;
     pose.ears += (target.ears - pose.ears) * ease;
-    const manner = who === 'ciddi' ? CALM : { roll: 1, pant: 1 };
-    pose.roll += (target.roll * manner.roll + (calm ? 0 : Math.sin(t * 0.43) * 0.035 * manner.roll) - pose.roll) * ease * 0.6;
+    pose.roll += (target.roll + (calm ? 0 : Math.sin(t * 0.43) * 0.035) - pose.roll) * ease * 0.6;
     if (t > gaze.until) {
       const wander = mode === 'listen' ? 0.15 : 1;
       gaze = { x: (Math.random() * 2 - 1) * wander, y: (Math.random() * 1.2 - 0.6) * wander, until: t + 1.2 + Math.random() * 3 };
@@ -102,7 +103,10 @@ export function createFace(canvas) {
     const closed = t > blinkAt ? 1 : 0;
     pose.lid += (target.lid * (1 - closed) - pose.lid) * (1 - Math.exp(-dt * 28));
     const speaking = mode === 'talk' ? Math.abs(Math.sin(t * 9) * 0.6 + Math.sin(t * 14.3) * 0.4) : 0;
-    const pant = target.pant * manner.pant * (calm ? 1 : 0.8 + 0.2 * Math.sin(t * 5));
+    const pant = target.pant * (calm ? 1 : 0.8 + 0.2 * Math.sin(t * 5));
+    pose.flow += dt * (calm ? 0.15 : FLOW[mode]);
+    pose.voice += (speaking - pose.voice) * (1 - Math.exp(-dt * 12));
+    pose.open += ((mode === 'listen' ? 1 : 0) - pose.open) * ease * 0.5;
     pose.mouth += (Math.max(speaking, pant) - pose.mouth) * (1 - Math.exp(-dt * 20));
   }
 
@@ -112,12 +116,14 @@ export function createFace(canvas) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     const progress = from ? (t - morphStart) / MORPH_S : 1;
     if (progress >= 1) from = null;
+    const fade = Math.max(0, Math.min(1, to === being ? progress : (from === being ? 1 - progress : 0)));
+    light(t, pose, fade * fade * (3 - 2 * fade), view.scale);
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
     for (let i = 0; i < count; i += 1) {
       to(i, t, view, b);
       let { x, y, hue, size: scale } = b;
-      let light = b.b;
+      let shine = b.b;
       if (from) {
         const delay = noise(i, 30) * 0.4;
         const k = Math.max(0, Math.min(1, (progress - delay) / 0.6));
@@ -127,15 +133,15 @@ export function createFace(canvas) {
         const angle = noise(i, 31) * Math.PI * 2 + e * 2;
         x = a.x + (x - a.x) * e + Math.cos(angle) * drift;
         y = a.y + (y - a.y) * e + Math.sin(angle) * drift;
-        light = a.b + (light - a.b) * e;
+        shine = a.b + (shine - a.b) * e;
         if (e < 0.5) { hue = a.hue; scale = a.size; }
       }
-      if (light < 0.04) continue;
-      const level = Math.min(LEVELS - 1, Math.floor(light * LEVELS));
+      if (shine < 0.04) continue;
+      const level = Math.min(LEVELS - 1, Math.floor(shine * LEVELS));
       const flicker = Math.floor(t * (mode === 'think' ? 9 : 0.6) + noise(i, 32) * 10);
       const pick = noise(i, 33 + (flicker % 50));
       const size = Math.round(cell * scale);
-      const glyph = light < 0.28 ? Math.floor(pick * DIM) : DIM + Math.floor(pick * (GLYPHS.length - DIM));
+      const glyph = shine < 0.28 ? Math.floor(pick * DIM) : DIM + Math.floor(pick * (GLYPHS.length - DIM));
       ctx.drawImage(atlas[hue], glyph * cell, level * cell, cell, cell,
         Math.round(cx + x * view.scale - size / 2), Math.round(cy - y * view.scale - size / 2), size, size);
     }
