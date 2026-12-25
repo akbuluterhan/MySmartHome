@@ -1,8 +1,8 @@
-// Minçu'nun kimlikleri: varsayılan ciddi asistan ve çocuklar isterse gelen hayvanlar.
+// Minçu'nun kimlikleri: varsayılan ışık varlığı (ciddi asistan) ve çocuklar isterse gelen hayvanlar.
 import { normalize } from './text.js';
 
 export const CHARACTERS = {
-  ciddi: { label: 'Robot', voice: { pitch: 0.85, rate: 1 }, hello: 'Buradayım.', test: 'Ses denemesi. Beni duyuyor musun?' },
+  ciddi: { label: 'Işık', voice: { pitch: 0.85, rate: 1 }, hello: 'Buradayım.', test: 'Ses denemesi. Beni duyuyor musun?' },
   kopek: { label: 'Köpek', voice: { pitch: 1.35, rate: 1.05 }, hello: 'Hav hav! Ben geldim. Ne yapalım?', test: 'Hav hav! Sesim geliyor mu?' },
   kedi: { label: 'Kedi', voice: { pitch: 1.5, rate: 1 }, hello: 'Miyav! Seni gördüğüme sevindim. Ne konuşalım?', test: 'Miyav! Beni duyuyor musun?' },
   panda: { label: 'Panda', voice: { pitch: 1.15, rate: 0.92 }, hello: 'Merhaba! Bambumu bitirdim, seni dinliyorum.', test: 'Ben panda. Sesim geliyor mu?' },
@@ -12,7 +12,7 @@ export const ANIMALS = Object.keys(CHARACTERS).filter((name) => name !== 'ciddi'
 
 const ANIMAL = { kopek: /^(kopek|kopeg|kopus)/, kedi: /^kedi/, panda: /^panda/, ejderha: /^(ejderha|ejder)/ };
 const CALL = /^(ol|olsana|olur|olabilir|gel|gelsin|gelsene|cagir|cagirir|donus|donusur|donussene|konusalim|konusmak|konusabilir|istiyorum|istiyoruz)$/;
-const LEAVE = /^(ciddi|robot|normal|eski|buyuk)( (ol|yuz|yuzun|yuzune|haline|mod|modu|moda|don|gec))*$|^(kendin ol|kendine don|cocuk modunu kapat|gorusuruz|hosca kal|bay bay|iyi geceler)$/;
+const LEAVE = /^(ciddi|normal|eski|buyuk)( (ol|yuz|yuzun|yuzune|haline|mod|modu|moda|don|gec))*$|^(isik ol|isiga don|kendin ol|kendine don|cocuk modunu kapat|gorusuruz|hosca kal|bay bay|iyi geceler)$/;
 const HERE = /^(ben|benim|adim|geldi|geldim|burada|konusacak|konusmak|konussun|istiyor)$/;
 
 /*

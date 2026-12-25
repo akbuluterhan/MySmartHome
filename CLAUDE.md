@@ -17,14 +17,14 @@
 - Sürekli dinleme varsayılan olarak kapalıdır, açıkken ekranda görünür. "Minçu" denmeden duyulan söz gösterilmez ve saklanmaz.
 - Depoya ve sayfaya aile üyelerinin adı, sesi veya fotoğrafı konmaz.
 - Aynada zemin tam siyah kalmalı; yarı geçirgen aynada siyah görünmez.
-- Varsayılan yüz ciddi bir robottur; hayvanlar (köpek, kedi, panda, ejderha) yalnızca çocuklar isteyince gelir. Çocuk adları yalnızca cihazda saklanır.
+- Varsayılan görünüş yüzü olmayan, ışıktan bir varlıktır; tavrı ciddidir; hayvanlar (köpek, kedi, panda, ejderha) yalnızca çocuklar isteyince gelir. Çocuk adları yalnızca cihazda saklanır.
 - Arayüz metinleri Türkçe.
 - Sayfa iOS 16 Safari'de çalışmalı; hedef ekran 375x812 pt.
 
 ## Durum
 
 1. [x] Web sayfası prototipi (`docs/`): saat, hava, hazır tarifler, sahte cihazlar, konuşma ve yazı
-2. [x] Minçu'nun yüzü (karakterlerden oluşan ciddi bir robot, çocuklar için hayvanlar) ve animasyonlu hava (`docs/ayna.html`)
+2. [x] Minçu'nun yüzü (ışıktan bir varlık, çocuklar için hayvanlar) ve animasyonlu hava (`docs/ayna.html`)
 3. [ ] Home Assistant kurulumu ve gerçek cihazlar
 4. [ ] Hub üzerinden Claude API (sohbet ve bilinmeyen tarifler claude.ai'deki deneme sayfasında, açan kişinin hesabıyla çalışıyor; canlı sayfada kapalı)
 5. [ ] "Minçu" sözünü ses dışarı gitmeden hub'da tanımak (şimdilik tarayıcının konuşma tanıması kullanılıyor)
@@ -39,7 +39,7 @@ Derleme adımı ve bağımlılık yok; `docs/` düz HTML/CSS/JS (GitHub Pages bu
 - `docs/js/weather.js`: Open-Meteo, anahtarsız
 - `docs/js/speech.js`: Safari konuşma tanıma (tek komut ve sürekli dinleme); HTTPS ister
 - `docs/js/wake.js`: "Minçu" sözünü benzer yazımlardan ve kullanıcının öğrettiği yazımlardan (yalnızca cihazda saklanır) tanır
-- `docs/js/ayna.js`: ayna ekranı; `docs/js/face/`: yüzlerin biçimi (`head.js`), sahneler (`scenes.js`), çizim (`face.js`)
+- `docs/js/ayna.js`: ayna ekranı; `docs/js/face/`: ışık varlığı (`being.js`), hayvan yüzleri (`head.js`), sahneler (`scenes.js`), çizim (`face.js`)
 - `docs/js/characters.js`: kimlikler ve “köpek ol”, “ciddi ol” gibi sözler
 - `docs/js/chat.js`: sohbet ve tarif üretme; `window.claude` yoksa kapalıdır, hub gelince sunucuya bağlanacak
 - `docs/js/ambience.js`: hava animasyonlarının sesleri (dosya yok, Web Audio ile üretilir)

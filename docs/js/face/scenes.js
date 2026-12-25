@@ -48,49 +48,8 @@ function muzzleLine(x, y, mouth, top) {
 const muzzle = (p, cy, rx, ry) => 1 - ((p.x / rx) ** 2 + ((p.y - cy) / ry) ** 2);
 const shiny = (p, cy, rim) => (Math.hypot(p.x + 0.035, p.y - cy) < 0.032 ? 1.1 : 0.07 + rim * 0.5);
 
-const METAL = 'sun'; // robotun metal rengi
-
 // Her yüzün renkleri. b: ışıktan gelen parlaklık; dönen değer yeni parlaklıktır.
 const PAINT = {
-  ciddi(p, b, o) {
-    const { x, y } = p;
-    const a = Math.abs(x);
-    const { pose, t, out, rim } = o;
-    const { eye, mouth } = MODELS.ciddi;
-    if (p.part === 'disc') {
-      const r = Math.hypot(y - 0.08, p.z + 0.08);
-      out.hue = pose.ears > 0.5 ? 'ice' : METAL;
-      return r > 0.1 ? 0.5 + 0.5 * pose.ears : 0.12;
-    }
-    // Göz: ortada parlak ışık, çevresinde koyu halka ve metal çerçeve. Üstten düz kesik, ciddi bakar.
-    const r = Math.hypot(a - eye.x, y - eye.y) / eye.r;
-    if (p.z > 0.2 && r < 1.3 && (p.part === 'head' || p.part === 'lens')) {
-      if (r > 1) { out.hue = METAL; return 0.95; }
-      const v = (y - eye.y) / eye.r;
-      const inward = (eye.x - a) / eye.r;
-      if (v > Math.min(0.62 - inward * 0.2, pose.lid * 2 - 1) || -v > pose.lid * 1.1) { out.hue = METAL; return 0.3; }
-      out.hue = 'ice';
-      const q = Math.hypot((x - Math.sign(x) * eye.x) / eye.r - pose.lookX * 0.18, v - pose.lookY * 0.12);
-      if (q < 0.26) return 1.3;
-      if (q < 0.4) return 0.35;
-      return q < 0.74 ? 0.9 : 0.05;
-    }
-    if (p.part === 'neck') { out.hue = 'steel'; return b * (Math.cos(y * 70) > 0 ? 1.5 : 0.5); }
-    if (p.part === 'piston') { out.hue = METAL; return b * 1.2; }
-    if (p.part === 'shell') { out.hue = 'steel'; return b * 0.7 + rim * 0.4 + 0.06; }
-    out.hue = METAL;
-    if (p.part === 'armor') return a < 0.012 || Math.abs(y + 1.22 - a * 0.3) < 0.016 ? 0.04 : b * 1.1 + 0.06;
-    // Ağız: dar bir ızgara; konuşurken çubukları ses gibi yükselir.
-    if (a < mouth.w && Math.abs(y - mouth.y) < 0.055) {
-      const level = 0.012 + pose.mouth * 0.045 * (0.5 + 0.5 * Math.sin(a * 60 - t * 17)) * (1 - 0.5 * (a / mouth.w));
-      out.hue = 'ice';
-      if (Math.abs(y - mouth.y) < level) return pose.mouth > 0.08 ? 1.2 : 0.55;
-      return 0.03;
-    }
-    if (a < 0.009 && y > 0.36) return 0.08; // alın eki
-    if (Math.abs(y + 0.2 - a * 0.25) < 0.01 && a > 0.12) return 0.08; // çene eki
-    return b * 1.35 + 0.17;
-  },
   kopek(p, b, o) {
     const { pose, out, rim, side } = o;
     if (p.part === 'ear') { out.hue = 'sun'; return b * 0.85; }
@@ -170,10 +129,9 @@ function eyeAt(name, p, side, pose, out, slit) {
   return eyeLight(((Math.abs(p.x) - x) * side) / r, (p.y - y) / r, pose, out, slit);
 }
 
-export function faceScene(points, pose, name = 'ciddi') {
+export function faceScene(points, pose, name = 'kopek') {
   const { mouth, ear } = MODELS[name];
   const paint = PAINT[name];
-  const calm = name === 'ciddi';
   return (i, t, view, out) => {
     const p = points[i];
     if (!p) { // Bu yüzde kullanılmayan karakter
@@ -192,8 +150,8 @@ export function faceScene(points, pose, name = 'ciddi') {
     if (p.part === 'tongue') {
       y = mouth.y - 0.035 - p.v * open * 0.25;
       z += p.v * 0.06;
-    } else if (p.part === 'head' && y < mouth.y - 0.02 && z > 0.25 && (calm || Math.abs(x) < mouth.w + 0.01)) {
-      y -= open * (calm ? 0.035 : 0.13); // alt çene
+    } else if (p.part === 'head' && y < mouth.y - 0.02 && z > 0.25 && Math.abs(x) < mouth.w + 0.01) {
+      y -= open * 0.13; // alt çene
     } else if (p.part === 'ear') {
       // Kulak bağlandığı yerin etrafında kalkar; uçlar hafifçe sallanır.
       const down = clamp(Math.hypot(x - ear.x * side, y - ear.y) / 0.8);
@@ -204,7 +162,7 @@ export function faceScene(points, pose, name = 'ciddi') {
       y = ear.y + dy * Math.cos(lift) + dx * Math.sin(lift);
     }
 
-    const still = p.part === 'body' || p.part === 'collar' || p.part === 'tag' || p.part === 'armor' || p.part === 'neck' || p.part === 'piston';
+    const still = p.part === 'body' || p.part === 'collar' || p.part === 'tag';
     const turn = still ? 0.15 : 1; // gövde başla birlikte dönmez
     const cy = Math.cos(pose.yaw * turn);
     const sy = Math.sin(pose.yaw * turn);
@@ -224,10 +182,7 @@ export function faceScene(points, pose, name = 'ciddi') {
     const nz = p.nz * cy - p.nx * sy;
     const key = Math.max(0, -nx * 0.4 + p.ny * 0.48 + nz * 0.68);
     const rim = (1 - clamp(nz)) ** 2;
-    // Hayvanlarda tüy dokusu, ciddi yüzde düzgün yüzey ve daha sert ışık
-    let b = calm
-      ? 0.1 + key ** 2.2 * 0.8 + rim * 0.25
-      : (0.2 + key ** 1.5 * 0.68 + rim * 0.3) * (0.82 + 0.3 * noise(i, 40));
+    let b = (0.2 + key ** 1.5 * 0.68 + rim * 0.3) * (0.82 + 0.3 * noise(i, 40)); // tüy dokusu
 
     if (p.part === 'tongue') {
       out.hue = 'pink';

@@ -1,4 +1,4 @@
-// Minçu'nun yüzleri: varsayılan ciddi yüz ve çocuklar için hayvanlar. Her biri birkaç yumuşak birleşmiş hacim. Önden ışın atıp yüzey noktalarını çıkarırız;
+// Çocuklar için hayvan yüzleri. Her biri birkaç yumuşak birleşmiş hacim. Önden ışın atıp yüzey noktalarını çıkarırız;
 // her nokta ekranda bir karakter olur. x sağ, y yukarı, z izleyiciye doğru.
 const len = Math.hypot;
 const ball = (x, y, z, cx, cy, cz, r) => len(x - cx, y - cy, z - cz) - r;
@@ -19,8 +19,6 @@ function join(a, b, k) {
   return Math.min(a, b) - (h * h * k) / 4;
 }
 
-const cut = (a, b, k) => -join(-a, b, k); // a'dan b'yi yumuşakça oyar
-
 /* Ortak gövde */
 function body(x, y, z) {
   const neck = rod(x, y, z, [0, -0.4, -0.2], [0, -1.2, -0.2], 0.36);
@@ -28,31 +26,6 @@ function body(x, y, z) {
 }
 const collar = (x, y, z) => Math.max(rod(x, y, z, [0, -0.4, -0.2], [0, -1.2, -0.2], 0.42), Math.abs(y + 0.68) - 0.055);
 const tag = (x, y, z) => egg(x, y, z, 0, -0.82, 0.27, 0.1, 0.1, 0.04);
-
-/* Ciddi yüz: bir robot. Pürüzsüz metal maske, arkasında koyu kafatası, yuvarlak mercek gözler, mekanik boyun. */
-function mask(x, y, z) {
-  let d = egg(x, y, z, 0, 0.24, -0.04, 0.5, 0.6, 0.57);
-  d = join(d, egg(x, y, z, 0, -0.26, 0.06, 0.34, 0.36, 0.44), 0.22);
-  d = join(d, rod(x, y, z, [0, 0.3, 0.5], [0, -0.06, 0.585], 0.035), 0.08); // düz burun sırtı
-  d = cut(d, ball(x, y, z, 0.2, 0.12, 0.62, 0.17), 0.04); // göz yuvası
-  d = cut(d, egg(x, y, z, 0.36, -0.2, 0.42, 0.1, 0.24, 0.16), 0.1); // çökük yanak
-  const edge = (len(x / 0.43, (y - 0.08) / 0.7) - 1) * 0.42;
-  return Math.max(d, edge);
-}
-function shell(x, y, z) {
-  const back = egg(x, y, z, 0, 0.26, -0.14, 0.54, 0.63, 0.6);
-  return join(back, egg(x, y, z, 0, -0.24, -0.06, 0.38, 0.36, 0.42), 0.14);
-}
-const lens = (x, y, z) => ball(x, y, z, 0.2, 0.12, 0.4, 0.105);
-const disc = (x, y, z) => Math.max(len(y - 0.08, z + 0.08) - 0.17, Math.abs(x - 0.55) - 0.07);
-function neck(x, y, z) {
-  const ring = 0.018 * Math.cos(y * 70);
-  return rod(x, y, z, [0, -0.4, -0.14], [0, -1.2, -0.18], 0.17 + ring) * 0.7;
-}
-const piston = (x, y, z) => Math.min(
-  rod(x, y, z, [0.26, -0.4, -0.04], [0.33, -1.15, -0.08], 0.028),
-  rod(x, y, z, [0.29, -0.76, -0.06], [0.33, -1.15, -0.08], 0.055));
-const armor = (x, y, z) => egg(x, y, z, 0, -1.5, -0.2, 1.0, 0.52, 0.42);
 
 /* Köpek */
 const EAR = { x: 0.5, y: 0.56 }; // kulağın başa bağlandığı, etrafında döndüğü yer
@@ -129,12 +102,6 @@ const oval = (x, y, cy, rx, ry) => (x / rx) ** 2 + ((y - cy) / ry) ** 2 < 1;
  * ear: kulağın etrafında döndüğü yer, lift: ne kadar kalktığı; detail: ince karakterle çizilen yerler
  */
 export const MODELS = {
-  ciddi: {
-    parts: { head: mask, shell, lens, disc, neck, piston, armor },
-    eye: { x: 0.2, y: 0.12, r: 0.125 },
-    mouth: { y: -0.36, w: 0.13 },
-    detail: (x, y) => oval(x, y, 0.08, 0.44, 0.71),
-  },
   kopek: {
     parts: { head: dogHead, nose: dogNose, ear: dogEar, body, collar, tag },
     eye: { x: 0.27, y: 0.12, r: 0.15 },
@@ -166,7 +133,7 @@ export const MODELS = {
   },
 };
 
-export function sampleHead(name = 'ciddi', stepX = 0.027, stepY = 0.036) {
+export function sampleHead(name = 'kopek', stepX = 0.027, stepY = 0.036) {
   const { parts, detail, mouth, whiskers } = MODELS[name];
   const shapes = Object.entries(parts);
   const points = [];
