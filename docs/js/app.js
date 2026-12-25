@@ -4,9 +4,11 @@ import { listDevices, setDevice } from './devices.js';
 import { fetchWeather } from './weather.js';
 import { parseIntent } from './intent.js';
 import { createSpeech } from './speech.js';
+import { afterWakeWord } from './wake.js';
 
 const $ = (id) => document.getElementById(id);
-const CITY_KEY = 'jarvis.city';
+const CITY_KEY = 'mincu.city';
+const WAKE_KEY = 'mincu.wake';
 const REFRESH_MS = 15 * 60 * 1000;
 
 function el(tag, props = {}, ...children) {
@@ -153,7 +155,10 @@ const UNCLEAR = {
   'not-found': 'Bu cihazı bulamadım.',
   which: 'Hangisi? Örneğin “salon ışığı” ya da “bütün ışıklar”.',
 };
-function handle(text) {
+function handle(raw) {
+  const after = afterWakeWord(raw);
+  if (after === '') { reply('Efendim?'); return; }
+  const text = after ?? raw;
   const intent = parseIntent(text, listDevices());
   switch (intent.type) {
     case 'empty': return;
@@ -205,16 +210,59 @@ const speech = createSpeech({
   onText: (t) => { $('input').value = t; },
   onDone: (t) => { $('input').value = ''; handle(t); },
   onError: reply,
-  onState: (on) => {
+  onState: (state) => {
+    const on = state === 'listening';
     $('mic').setAttribute('aria-pressed', on);
+    $('mic').classList.toggle('waiting', state === 'waiting'); // Tarif ekranında da görünsün.
     $('mic').setAttribute('aria-label', on ? 'Dinlemeyi bitir' : 'Dokun ve konuş');
     if (on) reply('Dinliyorum…');
   },
+  onWake: () => { $('input').value = ''; reply('Efendim?'); },
+  onWakeOff: () => showWake(false),
 });
+
+/* "Minçu" ile uyanma. Tercih saklanır, ama Safari her açılışta bir dokunuş ister. */
+let wakeWanted = false;
+function showWake(on) {
+  $('wake').setAttribute('aria-pressed', on);
+  $('wake').textContent = on ? '“Minçu” dinliyor' : '“Minçu” kapalı';
+}
+function setWake(on) {
+  const active = speech.setWake(on);
+  showWake(active);
+  return active;
+}
+try {
+  wakeWanted = localStorage.getItem(WAKE_KEY) === '1';
+} catch { /* saklama kapalı */ }
+if (wakeWanted) reply('“Minçu” ile uyanmam için ekrana bir kez dokun.');
+
+$('wake').addEventListener('click', () => {
+  wakeWanted = $('wake').getAttribute('aria-pressed') !== 'true';
+  if (setWake(wakeWanted)) reply('“Minçu, salon ışığını aç” diyebilirsin. Mikrofon açık kalır.');
+  else if (!wakeWanted) reply('Sürekli dinleme kapandı.');
+  else wakeWanted = false;
+  try { localStorage.setItem(WAKE_KEY, wakeWanted ? '1' : '0'); } catch { /* yok say */ }
+  keepAwake();
+});
+// Önce çalışır (capture): dokunulan düğmenin kendi cevabı bu mesajın üstüne yazılır.
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#wake')) return;
+  if (wakeWanted && $('wake').getAttribute('aria-pressed') !== 'true' && setWake(true)) {
+    if ($('mic').getAttribute('aria-pressed') !== 'true') reply('“Minçu” diye seslenebilirsin.');
+  }
+}, true);
 $('mic').addEventListener('click', () => { $('input').blur(); speech.toggle(); });
 
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { tick(); refreshHome(); keepAwake(); }
+  if (document.hidden) {
+    if (wakeWanted) setWake(false);
+    return;
+  }
+  tick();
+  refreshHome();
+  keepAwake();
+  if (wakeWanted) setWake(true);
 });
 document.addEventListener('click', keepAwake);
 

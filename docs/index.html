@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <title>Ev Asistanı</title>
+  <title>Minçu</title>
   <!-- apple-mobile-web-app-capable bilerek yok: tam ekran modunda konuşma tanıma güvenilir değil. -->
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
@@ -14,7 +14,10 @@
     <main id="home">
       <header>
         <time id="clock">--:--</time>
-        <p id="date"></p>
+        <div class="row">
+          <p id="date"></p>
+          <button id="wake" class="wake" type="button" aria-pressed="false">“Minçu” kapalı</button>
+        </div>
       </header>
 
       <section class="weather" aria-label="Hava durumu">

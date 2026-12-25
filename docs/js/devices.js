@@ -1,6 +1,6 @@
 // SAHTE cihazlar. Home Assistant kurulunca yalnızca bu dosya değişecek:
 // listDevices/setDevice aynı kalır, içleri ev ağındaki sunucuya istek atar.
-const KEY = 'jarvis.devices';
+const KEY = 'mincu.devices';
 
 const DEVICES = [
   { id: 'salon-isik', name: 'Salon ışığı', kind: 'light', room: 'salon' },
