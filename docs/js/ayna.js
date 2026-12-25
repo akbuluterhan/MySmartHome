@@ -46,6 +46,23 @@ function setMode(mode) {
 
 /* Konuşma: cihazda Türkçe ses varsa sesli, yoksa yalnızca ağız ve yazı. */
 let sound = true;
+let trouble = ''; // '' | 'missing' | 'blocked': ses açıkken neden duyulmuyor
+let line; // Chrome konuşma bitmeden nesneyi silmesin diye burada tutulur.
+const TROUBLE = {
+  missing: ['Türkçe ses yok', 'Bu cihazda Türkçe ses yüklü değil. Cihazın ayarlarından Türkçe konuşma sesi ekleyip tarayıcıyı yeniden aç.'],
+  blocked: ['Ses çıkmıyor', 'Tarayıcı sesi başlatamadı. Bu düğmeye tekrar dokun; olmazsa sayfayı Chrome’da aç.'],
+};
+// Türkçe ses; liste tümüyle boşsa (bazı telefonlar) seçimi cihaza bırakmak için undefined, yoksa null.
+function turkishVoice() {
+  if (!window.speechSynthesis) return null;
+  const voices = speechSynthesis.getVoices();
+  return voices.find((v) => /^tr\b|^tr_/i.test(v.lang)) || (voices.length ? null : undefined);
+}
+function showSound(problem = trouble) {
+  trouble = problem;
+  $('sound').setAttribute('aria-pressed', sound && !trouble);
+  $('sound').textContent = !sound ? 'Ses kapalı' : trouble ? TROUBLE[trouble][0] : 'Ses açık';
+}
 let sayId = 0;
 let sayTimer;
 let voicing = false; // Kendi sesini "Minçu" sanıp uyanmasın.
@@ -69,19 +86,35 @@ function say(text, parts = [text]) {
     const rest = () => { if (!done) { done = true; next(i + 1); } };
     // Ses motoru bitiş haber vermezse de ağız kapansın.
     const guess = 900 + part.length * 75;
-    const voice = synth?.getVoices().find((v) => v.lang.toLowerCase().startsWith('tr'));
-    voicing = Boolean(sound && voice);
-    if (voicing) {
-      const line = new SpeechSynthesisUtterance(part.replace(/°/g, ' derece').replace(/%(\d+)/g, 'yüzde $1'));
-      line.voice = voice;
-      line.lang = 'tr-TR';
-      line.onend = rest;
-      line.onerror = rest;
-      synth.speak(line);
-      sayTimer = setTimeout(rest, guess * 2 + 2000);
-    } else {
+    const voice = sound ? turkishVoice() : null;
+    voicing = voice !== null;
+    if (sound && voice === null) showSound('missing');
+    if (!voicing) {
       sayTimer = setTimeout(rest, guess);
+      return;
     }
+    let started = false;
+    const silent = () => { // Ses çıkmadı: yazı okunacak kadar ekranda kalsın.
+      if (id !== sayId || done) return;
+      showSound('blocked');
+      voicing = false;
+      clearTimeout(sayTimer);
+      sayTimer = setTimeout(rest, guess);
+    };
+    line = new SpeechSynthesisUtterance(part.replace(/°/g, ' derece').replace(/%(\d+)/g, 'yüzde $1'));
+    if (voice) line.voice = voice;
+    line.lang = 'tr-TR';
+    line.onstart = () => {
+      started = true;
+      if (id !== sayId) return;
+      showSound('');
+      clearTimeout(sayTimer);
+      sayTimer = setTimeout(rest, guess * 2 + 2000);
+    };
+    line.onend = () => (started ? rest() : silent());
+    line.onerror = silent;
+    synth.speak(line);
+    sayTimer = setTimeout(() => { synth.cancel(); silent(); }, 4000);
   };
   next(0);
 }
@@ -89,7 +122,9 @@ function hush() {
   sayId += 1;
   voicing = false;
   clearTimeout(sayTimer);
-  window.speechSynthesis?.cancel();
+  // Boşken iptal etmek, Chrome'da hemen ardından gelen sözü düşürebiliyor.
+  const synth = window.speechSynthesis;
+  if (synth?.speaking || synth?.pending) synth.cancel();
 }
 
 /* Görünümler */
@@ -236,10 +271,17 @@ for (const type of ['pointermove', 'pointerdown', 'keydown', 'focusin']) documen
 $('mic').addEventListener('click', () => speech.toggle());
 $('wake').addEventListener('click', () => showWake(speech.setWake($('wake').getAttribute('aria-pressed') !== 'true')));
 $('sound').addEventListener('click', () => {
-  sound = !sound;
-  if (!sound) window.speechSynthesis?.cancel();
-  $('sound').setAttribute('aria-pressed', sound);
-  $('sound').textContent = sound ? 'Ses açık' : 'Ses kapalı';
+  // Sorun varken dokunmak kapatmaz, yeniden dener.
+  sound = !sound || Boolean(trouble);
+  hush();
+  if (!sound) {
+    setMode('idle');
+    $('say').textContent = '';
+    showSound();
+    return;
+  }
+  showSound(turkishVoice() === null ? 'missing' : '');
+  say(trouble ? TROUBLE[trouble][1] : 'Hav hav! Sesim geliyor mu?');
 });
 $('controls').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -271,7 +313,10 @@ document.addEventListener('visibilitychange', () => {
   else keepAwake();
 });
 
-window.speechSynthesis?.getVoices(); // Chrome listeyi ilk istekten sonra yükler.
+// Chrome ses listesini ilk istekten sonra yükler.
+window.speechSynthesis?.getVoices();
+window.speechSynthesis?.addEventListener?.('voiceschanged', () => showSound(turkishVoice() === null ? 'missing' : ''));
+setTimeout(() => { if (turkishVoice() === null) showSound('missing'); }, 1500);
 tick();
 setInterval(tick, 1000);
 showFace();
