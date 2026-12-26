@@ -8,7 +8,7 @@ import { TZ, CITY_KEY, NAMES_KEY, UNCLEAR, rainText, weatherReply, read, write, 
 import { AUTO, isAuto, currentPlace, MISSED } from './place.js';
 import { connect, connected, disconnect, validAddress } from './bridge.js';
 import { agenda, shopping, shareList, watchNext, linkError } from './agenda.js';
-import { afterWakeWord, nameFromLesson, LESSONS } from './wake.js';
+import { afterWakeWord, nameFromLesson, LESSONS, WAKE_NAME } from './wake.js';
 
 const $ = (id) => document.getElementById(id);
 const WAKE_KEY = 'mincu.wake';
@@ -222,7 +222,8 @@ function saveLearned(names) {
   learned = names;
   write(NAMES_KEY, JSON.stringify(names));
 }
-const matchName = (text) => afterWakeWord(text, learned);
+const rank = (text) => understanding(text, listDevices());
+const matchName = (text) => afterWakeWord(text, learned, (command) => rank(command) === 2);
 
 /* İstekler */
 function handle(raw) {
@@ -243,7 +244,7 @@ function handle(raw) {
     case 'device': closePanel(); switchDevices(intent.ids, intent.on); return;
     case 'device-unclear': reply(UNCLEAR[intent.reason]); return;
     case 'time': reply(`Saat ${timeFmt.format(new Date())}.`); return;
-    default: reply(`“${text}” isteğini anlamadım. ${connected() ? 'Sohbet için “Minçu” yazısından yüzümü aç.' : '“Yarın hava nasıl” ya da “salon ışığını aç” diyebilirsin.'}`);
+    default: reply(`“${text}” isteğini anlamadım. ${connected() ? `Sohbet için “${WAKE_NAME}” yazısından yüzümü aç.` : '“Yarın hava nasıl” ya da “salon ışığını aç” diyebilirsin.'}`);
   }
 }
 
@@ -281,7 +282,7 @@ $('form').addEventListener('submit', (e) => {
 
 const speech = createSpeech({
   match: matchName,
-  rank: (t) => understanding(t, listDevices()),
+  rank,
   onText: (t) => { $('input').value = t; },
   onDone: (t) => { $('input').value = ''; handle(t); },
   onError: reply,
@@ -300,7 +301,7 @@ const speech = createSpeech({
 let wakeWanted = read(WAKE_KEY) === '1';
 function showWake(on) {
   $('wake').setAttribute('aria-pressed', on);
-  $('wake').textContent = on ? '“Minçu” dinliyor' : '“Minçu” kapalı';
+  $('wake').textContent = `“${WAKE_NAME}” ${on ? 'dinliyor' : 'kapalı'}`;
   const button = $('wake-toggle'); // Yalnızca Minçu paneli açıkken var.
   if (button) button.textContent = on ? 'Sürekli dinlemeyi kapat' : 'Sürekli dinlemeyi aç';
 }
@@ -309,11 +310,12 @@ function setWake(on) {
   showWake(active);
   return active;
 }
-if (wakeWanted) reply('“Minçu” ile uyanmam için ekrana bir kez dokun.');
+showWake(false);
+if (wakeWanted) reply('Seslenince uyanmam için ekrana bir kez dokun.');
 
 function toggleWake() {
   wakeWanted = $('wake').getAttribute('aria-pressed') !== 'true';
-  if (setWake(wakeWanted)) reply('“Minçu, salon ışığını aç” diyebilirsin. Mikrofon açık kalır.');
+  if (setWake(wakeWanted)) reply(`“${WAKE_NAME}, salon ışığını aç” diyebilirsin. Mikrofon açık kalır.`);
   else if (!wakeWanted) reply('Sürekli dinleme kapandı.');
   else wakeWanted = false;
   write(WAKE_KEY, wakeWanted ? '1' : '0');
@@ -330,7 +332,7 @@ function showWakePanel(message) {
     return b;
   };
   openPanel('Minçu',
-    el('p', { className: 'meta', textContent: 'Açıkken mikrofon sürekli dinler, adını duyunca uyanır. Ses, yazıya çevrilmek için Apple’a veya Google’a gidebilir.' }),
+    el('p', { className: 'meta', textContent: 'Açıkken mikrofon sürekli dinler, adımı duyunca uyanırım. Ses, yazıya çevrilmek için Apple’a veya Google’a gidebilir.' }),
     button('wake-toggle', '', toggleWake),
     el('h2', { textContent: 'Adımı öğret' }),
     el('p', { textContent: message || 'Beni duymuyorsa adımı sesinle öğret. Üç kısa söz yeter.' }),
@@ -366,7 +368,7 @@ $('wake').addEventListener('click', () => showWakePanel());
 document.addEventListener('click', (e) => {
   if (e.target.closest('#wake-toggle')) return;
   if (wakeWanted && $('wake').getAttribute('aria-pressed') !== 'true' && setWake(true)) {
-    if ($('mic').getAttribute('aria-pressed') !== 'true') reply('“Minçu” diye seslenebilirsin.');
+    if ($('mic').getAttribute('aria-pressed') !== 'true') reply(`“${WAKE_NAME}” diye seslenebilirsin.`);
   }
 }, true);
 $('mic').addEventListener('click', () => { $('input').blur(); speech.toggle(); });

@@ -125,7 +125,7 @@ export function watchNext(show) {
 }
 
 export function linkError(e) {
-  if (e?.code === 'not_connected') return 'Takvim için önce Google bağlantısını kurmalısın. Telefon ekranında “Minçu” yazısına dokun.';
+  if (e?.code === 'not_connected') return 'Takvim için önce Google bağlantısını kurmalısın. Telefon ekranında saatin altındaki ad düğmesine dokun.';
   if (e?.code === 'bad_key') return 'Google bağlantısının parolası yanlış görünüyor.';
   return 'Google bağlantısına ulaşamadım. Biraz sonra tekrar dener misin?';
 }

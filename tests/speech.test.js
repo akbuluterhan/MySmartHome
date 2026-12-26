@@ -175,7 +175,8 @@ test('ad dersinde duyulan söz komut olarak çalışmaz', (t) => {
 function ranked(t) {
   const s = setup(t);
   const done = [];
-  const speech = createSpeech({ match: (x) => afterWakeWord(x), rank: (x) => understanding(x, listDevices()),
+  const rank = (x) => understanding(x, listDevices());
+  const speech = createSpeech({ match: (x) => afterWakeWord(x, [], (c) => rank(c) === 2), rank,
     onText() {}, onDone: (x) => done.push(x), onError() {}, onState() {}, onWake() {}, onWakeOff() {} });
   return { ...s, speech, done };
 }
@@ -205,4 +206,44 @@ test('uzun bir soru, yarım hâlindeki komuta dönüşmez', (t) => {
   guess(last(), 'gökkuşağının renkleri nasıl oluşur');
   tick(1800);
   assert.deepEqual(done, ['gökkuşağının renkleri nasıl oluşur']);
+});
+
+test('"Minçu" önce "beni çok", sonra "çünkü" yazılsa da uyanır', (t) => {
+  const { speech, done, last, tick } = ranked(t);
+  speech.setWake(true);
+  guess(last(), 'beni çok');
+  guess(last(), 'beni çok hava nasıl');
+  guess(last(), 'Çünkü hava nasıl');
+  tick(1800);
+  tick(1000);
+  assert.deepEqual(done, ['hava nasıl']);
+  guess(last(), 'çünkü ışıkları kapat');
+  tick(1800);
+  assert.deepEqual(done, ['hava nasıl', 'ışıkları kapat']);
+});
+
+test('gündelik konuşmadaki "çünkü" ve "beni çok" uyandırmaz', (t) => {
+  const { speech, done, last, tick } = ranked(t);
+  speech.setWake(true);
+  for (const x of ['çünkü', 'çünkü çok yoruldum', 'beni çok mutlu ettin', 'ceketini al çünkü hava soğuk']) {
+    guess(last(), x);
+    tick(9000);
+  }
+  assert.deepEqual(done, []);
+});
+
+test('konuşma sürerken yeni sözün başındaki ad tanınır', (t) => {
+  const { speech, done, last, tick } = ranked(t);
+  speech.setWake(true);
+  last().say('bugün çok yoruldum', 'çünkü hava nasıl');
+  tick(1800);
+  assert.deepEqual(done, ['hava nasıl']);
+});
+
+test('geçici ad Papatya uyandırır, papatya çayı uyandırmaz', () => {
+  assert.equal(afterWakeWord('Papatya hava nasıl'), 'hava nasıl');
+  assert.equal(afterWakeWord('Papatya, yağmur neden yağar'), 'yağmur neden yağar');
+  assert.equal(afterWakeWord('papatya'), '');
+  assert.equal(afterWakeWord('alışveriş listesine papatya çayı ekle'), null);
+  assert.equal(afterWakeWord('Papatya alışveriş listesine papatya çayı ekle'), 'alışveriş listesine papatya çayı ekle');
 });

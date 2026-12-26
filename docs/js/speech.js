@@ -14,11 +14,12 @@ const MAX_MS = 15000; // Tek komutun üst sınırı.
 const RETRY_MS = 300;
 const MAX_RETRY_MS = 30000;
 
-// Tarayıcının bütün tahminleri; en olasısı başta.
+// Tarayıcının bütün tahminleri; en olasısı başta. Ayrı sözler ayrı satırdadır.
+const flat = (text) => text.replace(/\s+/g, ' ');
 function transcripts(results) {
   const list = Array.from(results);
   const count = Math.max(...list.map((r) => r.length || 1));
-  return Array.from({ length: count }, (_, k) => list.map((r) => (r[k] || r[0]).transcript).join(' ').trim());
+  return Array.from({ length: count }, (_, k) => list.map((r) => (r[k] || r[0]).transcript.trim()).join('\n').trim());
 }
 
 const wordCount = (text) => text.split(/\s+/).length;
@@ -111,7 +112,7 @@ export function createSpeech({ match, rank = () => 0, onText, onDone, onError, o
       heard = true;
       retry = RETRY_MS;
       const guesses = transcripts(e.results);
-      const text = guesses[0];
+      const text = flat(guesses[0]);
       const named = onHeard ? [] : guesses.map(match).filter((x) => x !== null);
       const after = named[0] ?? null;
       if (!startedArmed && after === null) return; // Bize söylenmedi: gösterme, saklama.
@@ -122,7 +123,7 @@ export function createSpeech({ match, rank = () => 0, onText, onDone, onError, o
       if (command) earlier.push(command);
       command = after ?? text;
       if (!command) return;
-      finals = [command, ...named, ...(startedArmed ? guesses.filter((x) => match(x) === null) : [])].filter(Boolean);
+      finals = [command, ...named, ...(startedArmed ? guesses.filter((x) => match(x) === null).map(flat) : [])].filter(Boolean);
       onText(command);
       clearTimeout(silenceTimer);
       silenceTimer = setTimeout(finish, SILENCE_MS);

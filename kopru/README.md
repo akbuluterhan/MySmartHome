@@ -31,7 +31,7 @@ Kurulum bilgisayarda yaklaşık 10-15 dakika sürer.
 
 ## 4. Ekranları bağla
 
-Her ekranda bir kez: Minçu'nun telefon ekranında **"Minçu"** yazısı → **Google bağlantısı** → adres ve parola → **Bağlan**.
+Her ekranda bir kez: Minçu'nun telefon ekranında saatin altındaki **"Papatya"** düğmesi → **Google bağlantısı** → adres ve parola → **Bağlan**.
 
 ## Sonradan
 
