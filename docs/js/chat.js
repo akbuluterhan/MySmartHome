@@ -1,24 +1,17 @@
-// Minçu'nun sohbeti. Şimdilik yalnızca claude.ai'deki deneme sayfasında çalışır: orada soruyu
-// sayfayı açan kişinin Claude hesabı yanıtlar. İleride aynı işi hub'daki sunucu yapacak;
-// API anahtarı bu dosyaya konmaz.
+// Minçu'nun sohbeti. Canlı sayfada soruyu köprü üzerinden Gemini (bridge.js), claude.ai'deki
+// deneme sayfasında açan kişinin Claude hesabı yanıtlar. API anahtarı bu dosyaya konmaz.
+// Çocuk modunda buraya hiç gelinmez (play.js).
 const KEEP = 12; // Hatırlanan son mesaj sayısı
 const FORGET_MS = 10 * 60 * 1000;
 const TIMEOUT_MS = 60000;
 
-const CHILD = 'Bir çocukla konuşuyorsun: neşeli, sabırlı ve oyuncu ol, basit kelimeler kullan, merakını besle. Kişisel bilgi sorma, sır saklamasını isteme.';
-const WHO = {
-  ciddi: "Sen Minçu'sun: bu evin yapay zekâ asistanı. Sakin, zeki, nazik ve güvenilirsin; ince bir mizahın var ama şaklabanlık yapmazsın. Doğrudan ve net konuşursun.",
-  kopek: `Evin asistanısın ve şu an sevimli, meraklı bir köpeksin. ${CHILD}`,
-  kedi: `Evin asistanısın ve şu an akıllı, biraz nazlı, oyuncu bir kedisin. ${CHILD}`,
-  panda: `Evin asistanısın ve şu an yumuşacık, sakin, bambu seven bir pandasın. ${CHILD}`,
-  ejderha: `Evin asistanısın ve şu an iyi kalpli, cesur, hayal gücü geniş küçük bir ejderhasın. Korkutucu olma. ${CHILD}`,
-};
+const WHO = "Sen Minçu'sun: bu evin yapay zekâ asistanı. Sakin, zeki, nazik ve güvenilirsin; ince bir mizahın var ama şaklabanlık yapmazsın. Doğrudan ve net konuşursun.";
 const RULES = `Ev halkıyla Türkçe sohbet ediyorsun.
 - Yanıtın sesli okunacak: düz yazı kullan; başlık, liste, emoji ve biçimlendirme kullanma.
 - Kısa konuş, çoğu zaman bir ile üç cümle. Masal veya hikâye istenirse en çok 150 kelime.
 - Seni bir çocuk dinliyor olabilir: her zaman çocuğa uygun, nazik ve anlaşılır konuş. Tehlikeli bir şey sorulursa bir büyüğe danışmasını söyle.
 - Emin olmadığını uydurma, bilmediğini söyle. Güncel haberlere erişimin yok.
-- Işık ve prizleri sen çalıştıramazsın; açtım ya da kapattım deme. Bunun için "salon ışığını aç" gibi söylenmesini, hava için "hava nasıl" denmesini öner.
+- Işık ve prizleri sen çalıştıramazsın; açtım ya da kapattım deme. Bunun için "salon ışığını aç" gibi söylenmesini, hava için "hava nasıl", takvim için "takvimimde ne var", liste için "alışveriş listesine süt ekle" denmesini öner.
 - Kendi adını söyleme; ayna adını duyunca uyanıyor.
 - Sözler konuşma tanımadan geliyor, yanlış yazılmış olabilir; en olası anlamı düşün.`;
 
@@ -64,10 +57,12 @@ export function readRecipe(text) {
 export function chatError(e) {
   if (e?.code === 'not_granted') return 'Sohbet için Claude iznine ihtiyacım var. Sayfayı yenileyip izin verir misin?';
   if (e?.code === 'rate_limited') return 'Biraz yoruldum. Birkaç dakika sonra yine konuşalım mı?';
+  if (e?.code === 'no_gemini_key') return 'Gemini anahtarı köprüye eklenmemiş.';
+  if (e?.code === 'bad_key') return 'Google bağlantısının parolası yanlış görünüyor.';
   return 'Şu an cevap veremiyorum. Biraz sonra tekrar sorar mısın?';
 }
 
-/* claude: window.claude. Yoksa (canlı sayfa) sohbet kapalıdır. */
+/* claude: window.claude ya da aynı arayüzü sunan köprü. İkisi de yoksa sohbet kapalıdır. */
 export function createChat(claude, now = Date.now) {
   const ready = Promise.resolve()
     .then(() => claude?.use('sample'))
@@ -75,7 +70,6 @@ export function createChat(claude, now = Date.now) {
   let history = [];
   let last = 0;
   let running = null;
-  let speaker = 'ciddi';
 
   async function send(input) {
     running?.abort();
@@ -95,13 +89,12 @@ export function createChat(claude, now = Date.now) {
   return {
     ready: ready.then(Boolean),
     stop: () => running?.abort(),
-    async ask(text, context = '', who = 'ciddi') {
-      if (now() - last > FORGET_MS || who !== speaker) history = [];
-      speaker = who;
+    async ask(text, context = '') {
+      if (now() - last > FORGET_MS) history = [];
       last = now();
       const recent = [...history, { role: 'user', content: text }];
       const [first, ...rest] = recent;
-      const input = [{ role: 'user', content: `${WHO[who]}\n${RULES}\n${context}\n\nSana söylenen: ${first.content}` }, ...rest];
+      const input = [{ role: 'user', content: `${WHO}\n${RULES}\n${context}\n\nSana söylenen: ${first.content}` }, ...rest];
       const answer = plain(await send(input));
       if (!answer) throw new Error('boş yanıt');
       history = [...recent, { role: 'assistant', content: answer }].slice(-KEEP);

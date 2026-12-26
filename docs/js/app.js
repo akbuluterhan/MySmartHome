@@ -5,6 +5,9 @@ import { fetchWeather } from './weather.js';
 import { parseIntent } from './intent.js';
 import { createSpeech } from './speech.js';
 import { TZ, CITY_KEY, NAMES_KEY, UNCLEAR, rainText, weatherReply, read, write, savedCity, savedNames } from './shared.js';
+import { AUTO, isAuto, currentPlace, MISSED } from './place.js';
+import { connect, connected, disconnect, validAddress } from './bridge.js';
+import { agenda, shopping, shareList, watchNext, linkError } from './agenda.js';
 import { afterWakeWord, nameFromLesson, LESSONS } from './wake.js';
 
 const $ = (id) => document.getElementById(id);
@@ -80,7 +83,7 @@ async function refreshHome({ reset = false } = {}) {
     $('w-text').textContent = 'Yükleniyor…';
   }
   try {
-    const w = await fetchWeather(city);
+    const w = await fetchWeather(isAuto() ? (await currentPlace()).place : city);
     if (request !== homeRequest) return;
     $('w-icon').textContent = w.icon;
     $('w-temp').textContent = `${w.temp}°`;
@@ -97,9 +100,17 @@ const dayFmt = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', timeZone: 'UT
 const dayName = (date, i) => ['Bugün', 'Yarın'][i] || dayFmt.format(new Date(`${date}T12:00:00Z`));
 
 async function showWeather(where, day = 0) {
-  const request = openPanel(where.name, el('p', { className: 'meta', textContent: 'Yükleniyor…' }));
+  const request = openPanel(where?.name || 'Hava durumu', el('p', { className: 'meta', textContent: 'Yükleniyor…' }));
   let w;
+  let missed = false;
   try {
+    if (!where) {
+      const wasAuto = isAuto();
+      ({ place: where, missed } = await currentPlace());
+      if (!wasAuto && isAuto()) { $('city').value = AUTO; refreshHome(); }
+      if (request !== panelRequest) return;
+      $('panel-title').textContent = where.name;
+    }
     w = await fetchWeather(where);
   } catch {
     if (request !== panelRequest) return;
@@ -121,7 +132,72 @@ async function showWeather(where, day = 0) {
       el('span', { className: 'rain', textContent: x.rain == null ? '' : `%${x.rain}`, ariaLabel: 'Yağış ihtimali' }),
       el('span', { textContent: `${x.min}° / ${x.max}°` }))),
     el('p', { className: 'meta', style: 'font-size:13px;margin-top:12px', textContent: 'Mavi yüzde: yağış ihtimali. Veri: Open-Meteo.com' }));
-  reply(weatherReply(where, w, day));
+  reply((missed ? MISSED : '') + weatherReply(where, w, day));
+}
+
+/* Takvim ve alışveriş listesi */
+async function showAgenda(day) {
+  const request = openPanel('Takvim', el('p', { className: 'meta', textContent: 'Yükleniyor…' }));
+  try {
+    const plan = await agenda(day);
+    if (request !== panelRequest) return;
+    $('panel-body').replaceChildren(...plan.rows.flatMap((r) => [
+      el('h2', { textContent: r.when }),
+      el('p', { textContent: [r.title, r.place].filter(Boolean).join(', ') }),
+      ...r.tips.map((tip) => el('p', { className: 'meta', textContent: tip })),
+    ]));
+    reply(plan.parts[0]);
+  } catch (e) {
+    if (request !== panelRequest) return;
+    $('panel-body').replaceChildren(el('p', { textContent: linkError(e) }));
+    reply('Takvime ulaşamadım.');
+  }
+}
+async function changeList(intent) {
+  const request = openPanel('Alışveriş listesi', el('p', { className: 'meta', textContent: 'Yükleniyor…' }));
+  try {
+    const { list, text } = await shopping(intent);
+    if (request !== panelRequest) return;
+    $('panel-body').replaceChildren(...(list.length ? list.map((x) => {
+      const b = el('button', { type: 'button', className: 'choice' }, x, el('span', { textContent: 'Aldım' }));
+      b.addEventListener('click', () => changeList({ op: 'remove', items: [x] }));
+      return b;
+    }) : [el('p', { textContent: 'Liste boş. “Alışveriş listesine süt ekle” diyebilirsin.' })]));
+    reply(text);
+  } catch (e) {
+    if (request !== panelRequest) return;
+    $('panel-body').replaceChildren(el('p', { textContent: linkError(e) }));
+  }
+}
+
+/* Google bağlantısı: takvim, ortak liste ve sohbet */
+function showBridge(message) {
+  const url = el('input', { type: 'url', id: 'b-url', autocomplete: 'off', placeholder: 'https://script.google.com/…/exec' });
+  const key = el('input', { type: 'password', id: 'b-key', autocomplete: 'off' });
+  const save = el('button', { type: 'button', id: 'b-save', className: 'action', textContent: connected() ? 'Yeniden bağlan' : 'Bağlan' });
+  const note = el('p', { textContent: message || (connected() ? 'Bağlı. Takvim, ortak alışveriş listesi ve sohbet açık.' : 'Bağlı değil. Kurulum adımları depodaki kopru klasöründe.') });
+  save.addEventListener('click', async () => {
+    const address = url.value.trim();
+    if (!validAddress(address)) { note.textContent = 'Adres https://script.google.com ile başlayıp /exec ile bitmeli.'; return; }
+    save.disabled = true;
+    note.textContent = 'Deniyorum…';
+    try {
+      await connect(address, key.value.trim());
+      await shareList().catch(() => { /* yerel liste durur, sonraki bağlanışta katılır */ });
+      refreshNext();
+      showBridge('Bağlandım. “Takvimimde ne var” diyebilirsin.');
+    } catch (e) {
+      save.disabled = false;
+      note.textContent = e.code === 'bad_key' ? 'Parola yanlış.' : 'Ulaşamadım. Dağıtımda erişimin “Herkes” olduğuna ve adrese bak.';
+    }
+  });
+  const off = el('button', { type: 'button', className: 'action', textContent: 'Bağlantıyı kes' });
+  off.addEventListener('click', () => { disconnect(); refreshNext(); showBridge('Bağlantıyı bu cihazdan sildim.'); });
+  openPanel('Google bağlantısı', note,
+    el('label', { className: 'field' }, 'Köprünün adresi', url),
+    el('label', { className: 'field' }, 'Parola', key),
+    save, ...(connected() ? [off] : []),
+    el('p', { className: 'meta', textContent: 'Adres ve parola yalnızca bu cihazda saklanır.' }));
 }
 
 /* Cihazlar */
@@ -160,11 +236,14 @@ function handle(raw) {
     case 'recipe': showRecipe(intent.id); return;
     case 'recipe-list': showRecipeList(); reply('Hangisini yapalım?'); return;
     case 'recipe-unknown': showRecipeList(); reply('Bu tarif henüz yok. Şimdilik bunlar var:'); return;
-    case 'weather': showWeather(intent.city || city, intent.day); return;
+    case 'weather': showWeather(intent.city, intent.day); return;
+    case 'calendar': showAgenda(intent.day); return;
+    case 'calendar-edit': reply('Takvimi yalnızca okuyabiliyorum.'); return;
+    case 'shopping': changeList(intent); return;
     case 'device': closePanel(); switchDevices(intent.ids, intent.on); return;
     case 'device-unclear': reply(UNCLEAR[intent.reason]); return;
     case 'time': reply(`Saat ${timeFmt.format(new Date())}.`); return;
-    default: reply(`“${text}” isteğini anlamadım. “Yarın hava nasıl” ya da “salon ışığını aç” diyebilirsin.`);
+    default: reply(`“${text}” isteğini anlamadım. ${connected() ? 'Sohbet için “Minçu” yazısından yüzümü aç.' : '“Yarın hava nasıl” ya da “salon ışığını aç” diyebilirsin.'}`);
   }
 }
 
@@ -178,14 +257,14 @@ async function keepAwake() {
 }
 
 /* Bağlantılar */
-$('city').append(...CITIES.map((c) => el('option', { value: c.name, textContent: c.name })));
-$('city').value = city.name;
+$('city').append(el('option', { value: AUTO, textContent: 'Konumum' }), ...CITIES.map((c) => el('option', { value: c.name, textContent: c.name })));
+$('city').value = isAuto() ? AUTO : city.name;
 $('city').addEventListener('change', (e) => {
-  city = CITIES.find((c) => c.name === e.target.value);
-  write(CITY_KEY, city.name);
+  write(CITY_KEY, e.target.value);
+  city = savedCity();
   refreshHome({ reset: true });
 });
-$('weather-card').addEventListener('click', () => { refreshHome(); showWeather(city); });
+$('weather-card').addEventListener('click', () => { refreshHome(); showWeather(); });
 $('recipes-btn').addEventListener('click', showRecipeList);
 $('panel-close').addEventListener('click', closePanel);
 $('devices').addEventListener('click', (e) => {
@@ -262,6 +341,7 @@ function showWakePanel(message) {
       el('p', { className: 'meta', textContent: `Öğrendiğim yazımlar: ${learned.join(', ')}` }),
       button('forget', 'Öğrendiklerini unut', () => { saveLearned([]); lesson = 0; showWakePanel('Unuttum. Baştan öğretebilirsin.'); }),
     ] : []),
+    button('bridge', 'Google bağlantısı', () => showBridge()),
     el('a', { className: 'action', href: 'ayna.html', textContent: 'Yüzümü tam ekran aç' }));
   showWake($('wake').getAttribute('aria-pressed') === 'true');
 }
@@ -307,4 +387,5 @@ setInterval(tick, 1000);
 renderDevices();
 refreshHome({ reset: true });
 setInterval(refreshHome, REFRESH_MS);
+const refreshNext = watchNext((text) => { $('next').textContent = text; });
 keepAwake();

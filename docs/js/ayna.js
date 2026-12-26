@@ -4,7 +4,11 @@ import { fetchWeather } from './weather.js';
 import { parseIntent, isChat } from './intent.js';
 import { createSpeech } from './speech.js';
 import { afterWakeWord } from './wake.js';
-import { TZ, UNCLEAR, weatherReply, savedCity, savedNames, read, write, KIDS_KEY, ANIMAL_KEY } from './shared.js';
+import { currentPlace, MISSED } from './place.js';
+import { gemini } from './bridge.js';
+import { agenda, shopping, watchNext, linkError } from './agenda.js';
+import { createPlay } from './play.js';
+import { TZ, UNCLEAR, weatherReply, savedNames, read, write, KIDS_KEY, ANIMAL_KEY } from './shared.js';
 import { CHARACTERS, ANIMALS, parseCharacter } from './characters.js';
 import { createChat, chatError, sentences } from './chat.js';
 import { createAmbience } from './ambience.js';
@@ -18,13 +22,15 @@ const el = (tag, textContent, ...children) => {
   return node;
 };
 const WEATHER_MS = 16000;
+const AGENDA_MS = 60000;
 const QUIET_MS = 6000;
 const KIDS_MS = 5 * 60 * 1000; // Bu kadar sessizlikten sonra ciddi yüze döner.
 
 const face = createFace($('face'));
 const ambience = createAmbience();
 const learned = savedNames();
-const chat = createChat(window.claude);
+const chat = createChat(window.claude || gemini);
+const play = createPlay();
 let chatty = false;
 chat.ready.then((on) => {
   chatty = on;
@@ -55,6 +61,7 @@ let kids = savedNames(KIDS_KEY);
 let kidsTimer;
 function become(name) {
   who = name;
+  play.reset();
   if (name !== 'ciddi') write(ANIMAL_KEY, name);
   $('who').value = name;
   $('face').setAttribute('aria-label', `Minçu’nun yüzü: ${CHARACTERS[name].label}`);
@@ -206,7 +213,10 @@ async function showWeather(where, day) {
   setMode('think');
   $('say').textContent = 'Bakıyorum…';
   let w;
+  let missed = false;
   try {
+    if (!where) ({ place: where, missed } = await currentPlace());
+    if (mine !== request) return;
     w = await fetchWeather(where);
   } catch {
     if (mine === request) say('Hava durumuna ulaşamadım. İnternet bağlantısını kontrol eder misin?');
@@ -221,7 +231,7 @@ async function showWeather(where, day) {
   $('weather').hidden = false;
   document.body.dataset.view = 'weather';
   showScene(!day && w.night && kind === 'clear' ? 'night' : kind);
-  say(weatherReply(where, w, day));
+  say((missed ? MISSED : '') + weatherReply(where, w, day));
   backTimer = setTimeout(showFace, WEATHER_MS);
 }
 
@@ -240,6 +250,45 @@ function showRecipe(r) {
   say(`${r.name} tarifi ekranda. Kapatmak için “kapat” de.`);
 }
 
+/* Takvim ve alışveriş listesi */
+async function showAgenda(day) {
+  showFace();
+  const mine = request;
+  setMode('think');
+  $('say').textContent = 'Takvimine bakıyorum…';
+  let plan;
+  try {
+    plan = await agenda(day);
+  } catch (e) {
+    if (mine === request) say(linkError(e));
+    return;
+  }
+  if (mine !== request) return;
+  if (plan.rows.length) {
+    $('recipe').replaceChildren(el('h1', 'Takvim'), ...plan.rows.flatMap((r) => [
+      el('h2', r.when),
+      el('p', [r.title, r.place].filter(Boolean).join(', ')),
+      ...r.tips.map((tip) => { const p = el('p', tip); p.className = 'tip'; return p; }),
+    ]));
+    $('recipe').hidden = false;
+    $('recipe').scrollTop = 0;
+    document.body.dataset.view = 'recipe';
+    backTimer = setTimeout(showFace, AGENDA_MS); // Evdekilerin planı ekranda asılı kalmasın.
+  }
+  say(plan.parts.join(' '), plan.parts);
+}
+async function changeList(intent) {
+  showFace();
+  const mine = request;
+  setMode('think');
+  try {
+    const { text } = await shopping(intent);
+    if (mine === request) say(text);
+  } catch (e) {
+    if (mine === request) say(linkError(e));
+  }
+}
+
 /* Sohbet */
 async function talk(text, wantsRecipe) {
   showFace();
@@ -255,7 +304,7 @@ async function talk(text, wantsRecipe) {
       else say('Bunun tarifini bulamadım. Yemeğin adını tekrar söyler misin?');
       return;
     }
-    const answer = await chat.ask(text, `Şu an ${dateFmt.format(new Date())}, saat ${timeFmt.format(new Date())}.`, who);
+    const answer = await chat.ask(text, `Şu an ${dateFmt.format(new Date())}, saat ${timeFmt.format(new Date())}.`);
     if (mine === request) say(answer, sentences(answer));
   } catch (e) {
     if (mine === request) say(chatError(e));
@@ -269,11 +318,19 @@ async function handle(raw) {
   stayAwhile();
   if (changeCharacter(text)) return;
   const intent = parseIntent(text, listDevices());
-  if (chatty && (intent.type === 'unknown' || intent.type === 'recipe-unknown' || isChat(text, intent))) {
+  if (intent.type === 'shopping') { changeList(intent); return; }
+  if (intent.type === 'calendar') { showAgenda(intent.day); return; }
+  if (who !== 'ciddi' && (intent.type === 'unknown' || isChat(text, intent))) {
+    showFace();
+    const answer = play.handle(text);
+    say(answer.text, answer.parts);
+    return;
+  }
+  if (chatty && who === 'ciddi' && (intent.type === 'unknown' || intent.type === 'recipe-unknown' || isChat(text, intent))) {
     talk(text, intent.type === 'recipe-unknown');
     return;
   }
-  if (intent.type === 'weather') { showWeather(intent.city || savedCity(), intent.day); return; }
+  if (intent.type === 'weather') { showWeather(intent.city, intent.day); return; }
   if (intent.type === 'recipe') { showRecipe(RECIPES.find((r) => r.id === intent.id)); return; }
   if (intent.type === 'home') { showFace(); say('Buradayım.'); return; }
   if (intent.type === 'device') {
@@ -285,6 +342,7 @@ async function handle(raw) {
   }
   const answers = {
     empty: 'Efendim?',
+    'calendar-edit': 'Takvimi yalnızca okuyabiliyorum. Değişikliği telefonundaki takvimden yapar mısın?',
     time: `Saat ${timeFmt.format(new Date())}.`,
     'recipe-list': `Bildiğim tarifler: ${RECIPES.map((r) => r.name).join(', ')}.`,
     'recipe-unknown': `Bu tarif henüz yok. Bildiklerim: ${RECIPES.map((r) => r.name).join(', ')}.`,
@@ -393,6 +451,7 @@ window.speechSynthesis?.addEventListener?.('voiceschanged', () => showSound(turk
 setTimeout(() => { if (turkishVoice() === null) showSound('missing'); }, 1500);
 tick();
 setInterval(tick, 1000);
+watchNext((text) => { $('next').textContent = text; });
 showFace();
 stir();
 keepAwake();
