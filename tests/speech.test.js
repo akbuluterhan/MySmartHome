@@ -239,3 +239,11 @@ test('konuşma sürerken yeni sözün başındaki ad tanınır', (t) => {
   tick(1800);
   assert.deepEqual(done, ['hava nasıl']);
 });
+
+test('geçici ad Papatya uyandırır, papatya çayı uyandırmaz', () => {
+  assert.equal(afterWakeWord('Papatya hava nasıl'), 'hava nasıl');
+  assert.equal(afterWakeWord('Papatya, yağmur neden yağar'), 'yağmur neden yağar');
+  assert.equal(afterWakeWord('papatya'), '');
+  assert.equal(afterWakeWord('alışveriş listesine papatya çayı ekle'), null);
+  assert.equal(afterWakeWord('Papatya alışveriş listesine papatya çayı ekle'), 'alışveriş listesine papatya çayı ekle');
+});

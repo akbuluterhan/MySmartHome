@@ -1,6 +1,6 @@
 # MySmartHome
 
-**Minçu:** ev için Jarvis tarzı, basit, Türkçe bir akıllı ev asistanı. Asistanın adı ve uyandırma sözü "Minçu".
+**Minçu:** ev için Jarvis tarzı, basit, Türkçe bir akıllı ev asistanı. Asistanın adı "Minçu". Uyandırma sözü, hub sesi tanıyana kadar geçici olarak "Papatya" (`wake.js` içinde `WAKE_NAME`); "Minçu" da çalışır.
 
 ## Plan
 

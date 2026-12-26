@@ -3,7 +3,7 @@ import { listDevices, setDevice } from './devices.js';
 import { fetchWeather } from './weather.js';
 import { parseIntent, isChat, understanding } from './intent.js';
 import { createSpeech } from './speech.js';
-import { afterWakeWord } from './wake.js';
+import { afterWakeWord, WAKE_NAME } from './wake.js';
 import { currentPlace, MISSED } from './place.js';
 import { gemini } from './bridge.js';
 import { agenda, shopping, watchNext, linkError } from './agenda.js';
@@ -356,7 +356,7 @@ async function handle(raw) {
 /* Ses girişi */
 function showWake(on) {
   $('wake').setAttribute('aria-pressed', on);
-  $('wake').textContent = on ? '“Minçu” dinliyor' : '“Minçu” kapalı';
+  $('wake').textContent = `“${WAKE_NAME}” ${on ? 'dinliyor' : 'kapalı'}`;
   document.body.classList.toggle('waking', on);
 }
 const speech = createSpeech({
@@ -397,7 +397,7 @@ $('mic').addEventListener('click', () => speech.toggle());
 $('wake').addEventListener('click', () => {
   const on = speech.setWake($('wake').getAttribute('aria-pressed') !== 'true');
   showWake(on);
-  if (on) $('say').textContent = learned.length ? '“Minçu, hava nasıl?” de.' : '“Minçu, hava nasıl?” de. Duymazsam telefon ekranında adımı öğret.';
+  if (on) $('say').textContent = `“${WAKE_NAME}, hava nasıl?” de.`;
 });
 $('sound').addEventListener('click', () => {
   sound = !sound;

@@ -1,7 +1,11 @@
-// Uyandırma sözü: "Minçu". Konuşma tanıma bu adı sözlükte bulamayıp benzer bir şey yazar.
+// Uyandırma sözü. Asıl ad "Minçu", ama konuşma tanıma onu sözlükte bulamayıp benzer bir şey yazar.
+// Hub sesi kendisi tanıyana kadar ekranda sözlükteki bir ad önerilir; "Minçu" da çalışmayı sürdürür.
+// Geri dönmek için WAKE_NAME'i 'Minçu' yapmak yeter.
 // İki yoldan tanırız: yazımı "mincu"ya çok yakın olanlar ve kullanıcının sesiyle öğretilenler.
 import { normalize } from './text.js';
 
+export const WAKE_NAME = 'Papatya';
+const EASY = /^papatya(m|cim|cigim)?$/;
 const NAME = 'mincu';
 const MAX_LEARNED_WORDS = 3;
 const COMMON = new Set(['evet', 'hayir', 'tamam', 'merhaba', 'bunu', 'sunu', 'simdi', 'sonra', 'benim', 'senin', 'icin', 'nasil', 'neden', 'hadi', 'peki', 'yani', 'cunku', 'ince', 'inci', 'mini', 'minik']);
@@ -26,6 +30,7 @@ function soundsLikeName(words) {
 }
 
 function wakeSize(keys, i, learned) {
+  if (EASY.test(keys[i]) && !/^(cay|cicek|ciceg)/.test(keys[i + 1] || '')) return 1; // "papatya çayı" ad değildir
   for (let size = MAX_LEARNED_WORDS; size > 0; size -= 1) {
     if (i + size <= keys.length && learned.includes(keys.slice(i, i + size).join(' '))) return size;
   }
@@ -68,9 +73,9 @@ export function afterWakeWord(text, learned = [], understood = () => false) {
 // Öğretirken söylenecekler. Ad cümle içinde farklı yazılabildiği için ikisi cümledir;
 // `until`, adın bittiği yeri gösteren kelimedir.
 export const LESSONS = [
-  { say: 'Minçu', until: null },
-  { say: 'Minçu hava nasıl', until: /^hava/ },
-  { say: 'Minçu ışıkları aç', until: /^isik/ },
+  { say: WAKE_NAME, until: null },
+  { say: `${WAKE_NAME} hava nasıl`, until: /^hava/ },
+  { say: `${WAKE_NAME} ışıkları aç`, until: /^isik/ },
 ];
 
 // Duyulan cümleden adın yazımını çıkarır; öğrenmeye uygun değilse null.
