@@ -2,7 +2,7 @@ import { CITIES } from './cities.js';
 import { RECIPES } from './recipes.js';
 import { listDevices, setDevice } from './devices.js';
 import { fetchWeather } from './weather.js';
-import { parseIntent } from './intent.js';
+import { parseIntent, understanding } from './intent.js';
 import { createSpeech } from './speech.js';
 import { TZ, CITY_KEY, NAMES_KEY, UNCLEAR, rainText, weatherReply, read, write, savedCity, savedNames } from './shared.js';
 import { AUTO, isAuto, currentPlace, MISSED } from './place.js';
@@ -281,6 +281,7 @@ $('form').addEventListener('submit', (e) => {
 
 const speech = createSpeech({
   match: matchName,
+  rank: (t) => understanding(t, listDevices()),
   onText: (t) => { $('input').value = t; },
   onDone: (t) => { $('input').value = ''; handle(t); },
   onError: reply,
