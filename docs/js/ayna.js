@@ -312,8 +312,10 @@ async function talk(text, wantsRecipe) {
 }
 
 /* İstekler */
+const rank = (text) => (parseCharacter(text, kids) ? 2 : understanding(text, listDevices()));
+const matchName = (text) => afterWakeWord(text, learned, (command) => rank(command) === 2);
 async function handle(raw) {
-  const after = afterWakeWord(raw, learned);
+  const after = matchName(raw);
   const text = after ?? raw;
   stayAwhile();
   if (changeCharacter(text)) return;
@@ -358,8 +360,8 @@ function showWake(on) {
   document.body.classList.toggle('waking', on);
 }
 const speech = createSpeech({
-  match: (t) => (voicing ? null : afterWakeWord(t, learned)),
-  rank: (t) => (parseCharacter(t, kids) ? 2 : understanding(t, listDevices())),
+  match: (t) => (voicing ? null : matchName(t)),
+  rank,
   onText: (t) => { $('say').textContent = t; },
   onDone: handle,
   onError: say,

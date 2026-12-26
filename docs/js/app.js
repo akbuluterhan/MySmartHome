@@ -222,7 +222,8 @@ function saveLearned(names) {
   learned = names;
   write(NAMES_KEY, JSON.stringify(names));
 }
-const matchName = (text) => afterWakeWord(text, learned);
+const rank = (text) => understanding(text, listDevices());
+const matchName = (text) => afterWakeWord(text, learned, (command) => rank(command) === 2);
 
 /* İstekler */
 function handle(raw) {
@@ -281,7 +282,7 @@ $('form').addEventListener('submit', (e) => {
 
 const speech = createSpeech({
   match: matchName,
-  rank: (t) => understanding(t, listDevices()),
+  rank,
   onText: (t) => { $('input').value = t; },
   onDone: (t) => { $('input').value = ''; handle(t); },
   onError: reply,

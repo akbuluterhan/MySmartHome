@@ -34,8 +34,22 @@ function wakeSize(keys, i, learned) {
   return 0;
 }
 
+// iPhone'un "Minçu" yerine yazdığı gündelik sözler. Tek başlarına uyandırmazlar:
+// cümle bunlarla başlamalı ve hemen ardından anlaşılan bir komut gelmeli.
+const MISHEARD = /^(?:(?:beni|benim|mini|min) cok|cunku) /;
+function afterMisheard(text, understood) {
+  // Her satır ayrı bir söz; en son söylenene bakılır.
+  const line = text.split('\n').map((x) => x.trim()).filter(Boolean).pop() || '';
+  const words = line.split(/\s+/).filter((w) => normalize(w));
+  const found = words.map(normalize).join(' ').match(MISHEARD);
+  if (!found) return null;
+  const command = words.slice(found[0].trim().split(' ').length).join(' ');
+  return understood(command) ? command : null;
+}
+
 // Söz geçmiyorsa null; geçiyorsa ondan sonraki komut (boş olabilir).
-export function afterWakeWord(text, learned = []) {
+// understood(komut): komut tam anlaşılıyor mu (yanlış duyulan adlar için).
+export function afterWakeWord(text, learned = [], understood = () => false) {
   const words = text.trim().split(/\s+/).filter((w) => normalize(w));
   const keys = words.map(normalize);
   let command = null;
@@ -48,7 +62,7 @@ export function afterWakeWord(text, learned = []) {
       command.push(words[i]);
     }
   }
-  return command && command.join(' ');
+  return command ? command.join(' ') : afterMisheard(text, understood);
 }
 
 // Öğretirken söylenecekler. Ad cümle içinde farklı yazılabildiği için ikisi cümledir;
