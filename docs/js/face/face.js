@@ -1,6 +1,6 @@
 // Karakterleri tuvale çizer; yüzün hâlini ve sahne geçişlerini yönetir.
 import { sampleHead } from './head.js';
-import { beingScene, createLight } from './being.js';
+import { beingScene, createBounce, createLight } from './being.js';
 import { faceScene, WEATHER_SCENES, noise } from './scenes.js';
 
 const GLYPHS = '.:-+=*01MİNÇU#';
@@ -27,6 +27,7 @@ export function createFace(canvas) {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pose = { yaw: 0, pitch: 0, lookX: 0, lookY: 0, mouth: 0, voice: 0, open: 0, flow: 0, ...POSES.idle };
   const light = createLight(ctx);
+  const bounce = createBounce(pose);
   const being = beingScene(pose);
   const faces = { ciddi: being }; // İlk istendiğinde hesaplanır, sonra saklanır.
   let who = 'ciddi';
@@ -105,6 +106,7 @@ export function createFace(canvas) {
     const speaking = mode === 'talk' ? Math.abs(Math.sin(t * 9) * 0.6 + Math.sin(t * 14.3) * 0.4) : 0;
     const pant = target.pant * (calm ? 1 : 0.8 + 0.2 * Math.sin(t * 5));
     pose.flow += dt * (calm ? 0.15 : FLOW[mode]);
+    bounce(dt, calm);
     pose.voice += (speaking - pose.voice) * (1 - Math.exp(-dt * 12));
     pose.open += ((mode === 'listen' ? 1 : 0) - pose.open) * ease * 0.5;
     pose.mouth += (Math.max(speaking, pant) - pose.mouth) * (1 - Math.exp(-dt * 20));

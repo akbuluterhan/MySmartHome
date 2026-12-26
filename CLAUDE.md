@@ -17,7 +17,7 @@
 - Sürekli dinleme varsayılan olarak kapalıdır, açıkken ekranda görünür. "Minçu" denmeden duyulan söz gösterilmez ve saklanmaz.
 - Depoya ve sayfaya aile üyelerinin adı, sesi veya fotoğrafı konmaz.
 - Aynada zemin tam siyah kalmalı; yarı geçirgen aynada siyah görünmez.
-- Varsayılan görünüş yüzü olmayan, ışıktan bir varlıktır; tavrı ciddidir; hayvanlar (köpek, kedi, panda, ejderha) yalnızca çocuklar isteyince gelir. Çocuk adları yalnızca cihazda saklanır.
+- Varsayılan görünüş yüzü olmayan, ışık tellerinden bir küredir (ara sıra ezilip sünür); tavrı ciddidir; hayvanlar (köpek, kedi, panda, ejderha) yalnızca çocuklar isteyince gelir. Çocuk adları yalnızca cihazda saklanır.
 - Çocuk modunda (hayvanlar) yapay zekâ çağrılmaz; `play.js` içeriği kullanılır. Google, Gemini API için 18 yaş şartı koyuyor.
 - Takvim içeriği yapay zekâya gönderilmez; hazırlık önerileri kurallıdır.
 - Arayüz metinleri Türkçe.
@@ -26,7 +26,7 @@
 ## Durum
 
 1. [x] Web sayfası prototipi (`docs/`): saat, hava, hazır tarifler, sahte cihazlar, konuşma ve yazı
-2. [x] Minçu'nun yüzü (ışıktan bir varlık, çocuklar için hayvanlar) ve animasyonlu hava (`docs/ayna.html`)
+2. [x] Minçu'nun yüzü (ışıktan bir küre, çocuklar için hayvanlar) ve animasyonlu hava (`docs/ayna.html`)
 3. [ ] Home Assistant kurulumu ve gerçek cihazlar
 4. [ ] Köprünün kurulması (`kopru/README.md`): takvim, ortak alışveriş listesi, Gemini ile sohbet. Kod hazır, gerçek hesapla denenmedi
 5. [ ] "Minçu" sözünü ses dışarı gitmeden hub'da tanımak (şimdilik tarayıcının konuşma tanıması kullanılıyor)
@@ -41,7 +41,7 @@ Derleme adımı ve bağımlılık yok; `docs/` düz HTML/CSS/JS (GitHub Pages bu
 - `docs/js/weather.js`: Open-Meteo, anahtarsız
 - `docs/js/speech.js`: Safari konuşma tanıma (tek komut ve sürekli dinleme); HTTPS ister
 - `docs/js/wake.js`: "Minçu" sözünü benzer yazımlardan ve kullanıcının öğrettiği yazımlardan (yalnızca cihazda saklanır) tanır
-- `docs/js/ayna.js`: ayna ekranı; `docs/js/face/`: ışık varlığı (`being.js`), hayvan yüzleri (`head.js`), sahneler (`scenes.js`), çizim (`face.js`)
+- `docs/js/ayna.js`: ayna ekranı; `docs/js/face/`: ışık küresi (`being.js`), hayvan yüzleri (`head.js`), sahneler (`scenes.js`), çizim (`face.js`)
 - `docs/js/characters.js`: kimlikler ve “köpek ol”, “ciddi ol” gibi sözler
 - `docs/js/chat.js`: sohbet ve tarif üretme; canlı sayfada köprü, claude.ai deneme sayfasında `window.claude` yanıtlar
 - `docs/js/bridge.js`: köprüyle konuşma; `kopru/Kod.gs`: köprünün kendisi (Google Apps Script)
