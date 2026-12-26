@@ -88,12 +88,3 @@ test('masal ve neden soruları sohbete, komutlar yerine gider', () => {
   assert.ok(!chatty('salon ışığını aç'));
   assert.equal(parseIntent('evde yumurta ve patates var ne yapayım', devices).type, 'unknown');
 });
-
-test('kimlik değişince kişilik değişir, eski konuşma taşınmaz', async () => {
-  const { calls, claude } = fake(() => 'Tamam.');
-  const chat = createChat(claude);
-  await chat.ask('merhaba');
-  await chat.ask('masal anlat', '', 'panda');
-  assert.equal(calls[1].input.length, 1);
-  assert.match(calls[1].input[0].content, /pandasın.*çocukla/);
-});

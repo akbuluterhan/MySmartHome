@@ -62,12 +62,38 @@ function parseDevice(words, devices) {
   return { type: 'device', ids: matches.map((d) => d.id), on };
 }
 
+// "alışveriş listesine süt ve ekmek ekle"
+const LIST_WORD = /^(alisveris\w*|liste(m|mi|me|mde|de|den|ye|yi|si|sine|sini|sinde|sinden)?)$/;
+const LIST_NOISE = /^(ekle|ekler|eklesene|yaz|yazar|sil|siler|cikar|cikarir|aldim|aldik|temizle|bosalt|sifirla|goster|oku|soyle|ne|neler|var|lutfen|bana|mi|misin|musun)$/;
+function parseShopping(text, words) {
+  if (!words.some((w) => LIST_WORD.test(w))) return null;
+  const op = words.some((w) => /^(temizle|bosalt|sifirla)$/.test(w)) ? 'clear'
+    : words.some((w) => /^(sil|siler|cikar|cikarir|aldim|aldik)$/.test(w)) ? 'remove'
+      : words.some((w) => /^(ekle|ekler|eklesene|yaz|yazar)$/.test(w)) ? 'add' : 'show';
+  if (op === 'show' && !/^(alisveris|liste)/.test(words[0]) && words.length > 4) return null;
+  const items = op === 'add' || op === 'remove'
+    ? text.replace(/[.!?]/g, ' ').split(/,|\sve\s/i).map((part) => part.trim().split(/\s+/)
+      .filter((w) => !LIST_WORD.test(normalize(w)) && !LIST_NOISE.test(normalize(w))).join(' ').toLocaleLowerCase('tr')).filter(Boolean)
+    : [];
+  return { type: 'shopping', op, items };
+}
+function parseCalendar(q, words) {
+  const named = words.some((w) => /^(takvim|etkinlik|randevu|ajanda|programim)/.test(w));
+  const asked = /\b(bugun|yarin|bu hafta)( (benim|bizim))? (ne|neler|nelerim|neyim|neyimiz) (var|yapiyoruz|yapacagiz)\b/.test(q);
+  if ((!named && !asked) || /\b(oner|fikir|fikri)/.test(q)) return null;
+  if (/\b(ekle|kaydet|olustur|sil|iptal)\b/.test(q)) return { type: 'calendar-edit' };
+  return { type: 'calendar', day: words.includes('yarin') ? 1 : words.includes('bugun') ? 0 : null };
+}
+
 export function parseIntent(text, devices) {
   const q = normalize(text);
   if (!q) return { type: 'empty' };
   const words = q.split(' ');
 
   if (/^(kapat|geri|geri don|ana ekran|ana sayfa|tamam)$/.test(q)) return { type: 'home' };
+
+  const planned = parseShopping(text, words) || parseCalendar(q, words);
+  if (planned) return planned;
 
   const asksRecipe = /\btarif/.test(q) || /\bnasil (yapilir|yaparim|yapiyoruz|pisirilir)\b/.test(q);
   const recipe = findRecipe(q);
