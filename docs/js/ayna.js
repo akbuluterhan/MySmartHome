@@ -1,7 +1,7 @@
 import { RECIPES } from './recipes.js';
 import { listDevices, setDevice } from './devices.js';
 import { fetchWeather } from './weather.js';
-import { parseIntent, isChat } from './intent.js';
+import { parseIntent, isChat, understanding } from './intent.js';
 import { createSpeech } from './speech.js';
 import { afterWakeWord } from './wake.js';
 import { currentPlace, MISSED } from './place.js';
@@ -359,6 +359,7 @@ function showWake(on) {
 }
 const speech = createSpeech({
   match: (t) => (voicing ? null : afterWakeWord(t, learned)),
+  rank: (t) => (parseCharacter(t, kids) ? 2 : understanding(t, listDevices())),
   onText: (t) => { $('say').textContent = t; },
   onDone: handle,
   onError: say,

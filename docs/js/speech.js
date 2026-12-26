@@ -21,18 +21,31 @@ function transcripts(results) {
   return Array.from({ length: count }, (_, k) => list.map((r) => (r[k] || r[0]).transcript).join(' ').trim());
 }
 
+const wordCount = (text) => text.split(/\s+/).length;
 /*
+ * Safari son anda kelimeleri kendince düzeltebiliyor. Son metin anlaşılmıyorsa öbür tahminlere,
+ * sonra düzeltmeden önceki metinlere bakılır. Yarım kalmış cümle seçilmesin diye kısa olanlar elenir.
+ */
+function best(finals, earlier, rank) {
+  const whole = earlier.filter((x) => wordCount(x) >= wordCount(finals[0]));
+  return [...finals, ...whole.reverse()].reduce((a, b) => (rank(b) > rank(a) ? b : a));
+}
+
+/*
+ * rank(text): komut ne kadar anlaşılıyor (0 hiç). Tahminler arasından seçim için.
  * match(text): uyandırma sözünden sonraki komut, söz yoksa null.
  * onState: 'off' | 'waiting' (Minçu bekleniyor) | 'listening' (komut dinleniyor)
  * onWake: uyandırma sözü duyuldu; onWakeOff: sürekli dinleme hatayla kapandı.
  */
-export function createSpeech({ match, onText, onDone, onError, onState, onWake, onWakeOff }) {
+export function createSpeech({ match, rank = () => 0, onText, onDone, onError, onState, onWake, onWakeOff }) {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   let wake = false; // sürekli dinleme açık mı
   let armed = false; // şu an komut mu dinleniyor
   let rec = null;
   let onHeard = null; // Doluysa söz komut değil, ad dersi: ham metin buraya gider.
   let command = '';
+  let finals = []; // komutun son tahminleri
+  let earlier = []; // düzeltilmeden önceki hâlleri
   let retry = RETRY_MS;
   let restartTimer;
   let silenceTimer;
@@ -63,12 +76,13 @@ export function createSpeech({ match, onText, onDone, onError, onState, onWake, 
 
   // Komutu bitirir. Oturum da kapanır ki eski sözler sonraki komuta karışmasın.
   function finish() {
-    const text = command;
+    const text = onHeard || !command ? command : best(finals, earlier, rank);
     const wasArmed = armed;
     const deliver = onHeard || onDone;
     onHeard = null;
     armed = false;
     command = '';
+    earlier = [];
     clearTimeout(silenceTimer);
     clearTimeout(armedTimer);
     publishState();
@@ -98,14 +112,17 @@ export function createSpeech({ match, onText, onDone, onError, onState, onWake, 
       retry = RETRY_MS;
       const guesses = transcripts(e.results);
       const text = guesses[0];
-      const after = onHeard ? null : guesses.map(match).find((x) => x !== null) ?? null;
+      const named = onHeard ? [] : guesses.map(match).filter((x) => x !== null);
+      const after = named[0] ?? null;
       if (!startedArmed && after === null) return; // Bize söylenmedi: gösterme, saklama.
       if (!armed) {
         arm(COMMAND_MS);
         onWake();
       }
+      if (command) earlier.push(command);
       command = after ?? text;
       if (!command) return;
+      finals = [command, ...named, ...(startedArmed ? guesses.filter((x) => match(x) === null) : [])].filter(Boolean);
       onText(command);
       clearTimeout(silenceTimer);
       silenceTimer = setTimeout(finish, SILENCE_MS);
@@ -158,6 +175,7 @@ export function createSpeech({ match, onText, onDone, onError, onState, onWake, 
     armed = false;
     onHeard = null;
     command = '';
+    earlier = [];
     clearTimeout(restartTimer);
     clearTimeout(silenceTimer);
     clearTimeout(armedTimer);
@@ -176,6 +194,7 @@ export function createSpeech({ match, onText, onDone, onError, onState, onWake, 
     }
     if (!available()) return;
     command = '';
+    earlier = [];
     onHeard = heard;
     arm(MAX_MS);
     if (rec) {

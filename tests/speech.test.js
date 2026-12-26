@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { afterWakeWord, nameFromLesson, LESSONS } from '../docs/js/wake.js';
 import { createSpeech } from '../docs/js/speech.js';
+import { understanding } from '../docs/js/intent.js';
+import { listDevices } from '../docs/js/devices.js';
 
 test('Minçu sözü ve komutu ayrılır', () => {
   assert.equal(afterWakeWord('Minçu salon ışığını aç'), 'salon ışığını aç');
@@ -168,4 +170,39 @@ test('ad dersinde duyulan söz komut olarak çalışmaz', (t) => {
   assert.equal(heard, 'minçu ışıkları aç');
   assert.ok(!log.some((x) => x.startsWith('done')));
   assert.equal(live(), 1);
+});
+
+function ranked(t) {
+  const s = setup(t);
+  const done = [];
+  const speech = createSpeech({ match: (x) => afterWakeWord(x), rank: (x) => understanding(x, listDevices()),
+    onText() {}, onDone: (x) => done.push(x), onError() {}, onState() {}, onWake() {}, onWakeOff() {} });
+  return { ...s, speech, done };
+}
+const guess = (s, ...alts) => s.onresult({ results: [alts.map((transcript) => ({ transcript }))] });
+
+test('Safari yanlış düzeltirse anlaşılan tahmin seçilir', (t) => {
+  const { speech, done, last, tick } = ranked(t);
+  speech.toggle();
+  guess(last(), 'salon aşığını at', 'salon ışığını aç');
+  tick(1800);
+  assert.deepEqual(done, ['salon ışığını aç']);
+});
+
+test('son anda düzeltilen söz, düzeltmeden önceki hâliyle anlaşılır', (t) => {
+  const { speech, done, last, tick } = ranked(t);
+  speech.setWake(true);
+  guess(last(), 'Minçu mutfak ışığını aç');
+  guess(last(), 'Minçu mutfak aşığını at');
+  tick(1800);
+  assert.deepEqual(done, ['mutfak ışığını aç']);
+});
+
+test('uzun bir soru, yarım hâlindeki komuta dönüşmez', (t) => {
+  const { speech, done, last, tick } = ranked(t);
+  speech.toggle();
+  guess(last(), 'ışığı kapat');
+  guess(last(), 'gökkuşağının renkleri nasıl oluşur');
+  tick(1800);
+  assert.deepEqual(done, ['gökkuşağının renkleri nasıl oluşur']);
 });

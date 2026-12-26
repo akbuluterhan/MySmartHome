@@ -118,3 +118,10 @@ export function parseIntent(text, devices) {
 const CHAT = /^(masal|hikaye|fikra|saka|bilmece|siir|sarki|neden|niye|nicin|nedir|kimdir)/;
 export const isChat = (text, intent) =>
   ['weather', 'time', 'recipe'].includes(intent.type) && normalize(text).split(' ').some((w) => CHAT.test(w));
+
+// Komut ne kadar anlaşıldı: 0 hiç, 1 yarım, 2 tam. Konuşma tahminleri arasından seçmek için.
+export function understanding(text, devices) {
+  const { type } = parseIntent(text, devices);
+  if (type === 'unknown' || type === 'empty') return 0;
+  return type === 'recipe-unknown' || type === 'device-unclear' ? 1 : 2;
+}
