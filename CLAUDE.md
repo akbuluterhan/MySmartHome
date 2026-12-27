@@ -43,6 +43,7 @@ Derleme adımı ve bağımlılık yok; `docs/` düz HTML/CSS/JS (GitHub Pages bu
 - `docs/js/mictest.js`: mikrofona ses gelip gelmediğini ölçen deneme (kayıt yok)
 - `docs/js/wake.js`: "Minçu" sözünü benzer yazımlardan ve kullanıcının öğrettiği yazımlardan (yalnızca cihazda saklanır) tanır
 - `docs/js/ayna.js`: ayna ekranı; `docs/js/face/`: ışık küresi (`being.js`), hayvan yüzleri (`head.js`), sahneler (`scenes.js`), çizim (`face.js`)
+- `docs/js/face/props.js`: şemsiye, kalkan, kâğıt kalem gibi eşya sahneleri (hava önerileri ve takvim); `docs/js/advice.js`: hangi havada hangi öneri
 - `docs/js/characters.js`: kimlikler ve “köpek ol”, “ciddi ol” gibi sözler
 - `docs/js/chat.js`: sohbet ve tarif üretme; canlı sayfada köprü, claude.ai deneme sayfasında `window.claude` yanıtlar
 - `docs/js/bridge.js`: köprüyle konuşma; `kopru/Kod.gs`: köprünün kendisi (Google Apps Script)

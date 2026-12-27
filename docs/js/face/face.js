@@ -2,6 +2,7 @@
 import { sampleHead } from './head.js';
 import { beingScene, createBounce, createLight } from './being.js';
 import { faceScene, WEATHER_SCENES, noise } from './scenes.js';
+import { propScene, adviceScene } from './props.js';
 
 const GLYPHS = '.:-+=*01MİNÇU#';
 const DIM = 5; // ilk 5 karakter sönük noktalar için
@@ -165,6 +166,12 @@ export function createFace(canvas) {
     morphStart = performance.now() / 1000;
   }
 
+  // Eşya sahnesi kendi başından itibaren oynar.
+  function timed(scene) {
+    const start = performance.now() / 1000;
+    return (i, t, v, out) => scene(i, t, v, out, Math.max(0, t - start));
+  }
+
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   resize();
@@ -179,6 +186,8 @@ export function createFace(canvas) {
       who = name;
       if (visible) show(faceOf(who));
     },
+    showProp: (name, opts) => show(timed(propScene(name, opts))),
+    showAdvice: (name, kind) => show(timed(adviceScene(name, kind))),
     showWeather: (kind) => show(WEATHER_SCENES[kind] || WEATHER_SCENES.cloud),
   };
 }

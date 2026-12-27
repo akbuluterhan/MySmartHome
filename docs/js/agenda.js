@@ -72,28 +72,42 @@ export function whenText(e, now = new Date()) {
   return e.allDay ? day : `${day} ${timeFmt.format(startOf(e))}`;
 }
 
-const PREP = [
-  [/\b(yemek|yemeg|davet|misafir|mangal|kahvalti|iftar|piknik)/, 'shopping'],
-  [/\b(dogum gun|yas gun|dugun|nikah|nisan|yildonum)/, 'Hediyeyi hazırla.'],
-  [/\b(arac|araba|servis)/, 'Ruhsatını yanına al.'],
-  [/\b(doktor|disci|dis hekim|hastane|muayene|tahlil|asi\b)/, 'Kimliğini ve varsa eski sonuçlarını yanına al.'],
-  [/\b(ucus|ucak|seyahat|tatil|otobus|tren|yolculuk)/, 'Biletini, kimliğini ve valizini hazırla.'],
-  [/\b(toplanti|sunum|gorusme|mulakat)/, 'Notlarına ve cihazının şarjına bak.'],
-  [/\b(veli|okul|sinav|gosteri)/, 'Okul için gerekenleri akşamdan hazırla.'],
-  [/\b(mac|antrenman|spor|yuzme|futbol|basketbol)/, 'Spor çantasını hazırla.'],
+// Etkinlik türü: sözler, etkinliğin sahnesi, hazırlığın sahnesi, öneri (props.js'teki adlar)
+const KINDS = [
+  [/\b(yilbasi|yeni yil)/, 'fireworks', 'newyear', 'Şimdiden mutlu yıllar!'],
+  [/\b(sinav|yazili\b)/, 'exam', 'penholder', 'exam'],
+  [/\b(dogum gun|yas gun)/, 'cake', 'gift', 'Hediyeyi hazırla.'],
+  [/\b(dugun|nikah|yildonum)|(^|[^\d\s]\s*)\bnisan/, 'rings', 'gift', 'Hediyeyi hazırla.'],
+  [/\b(yemek|yemeg|davet|misafir|mangal|kahvalti|iftar|piknik)/, 'dinner', 'bag', 'shopping'],
+  [/\b(arac|araba|servis)/, 'car', 'card', 'Ruhsatını yanına al.'],
+  [/\b(doktor|disci|dis hekim|hastane|muayene|tahlil|asi\b)/, 'health', 'card', 'Kimliğini ve varsa eski sonuçlarını yanına al.'],
+  [/\b(ucus|ucak|seyahat|tatil|otobus|tren|yolculuk)/, 'plane', 'suitcase', 'Biletini, kimliğini ve valizini hazırla.'],
+  [/\b(toplanti|sunum|gorusme|mulakat)/, 'meeting', 'checklist', 'Notlarına ve cihazının şarjına bak.'],
+  [/\b(veli|okul|gosteri)/, 'book', 'backpack', 'Okul için gerekenleri akşamdan hazırla.'],
+  [/\b(mac\b|maci|antrenman|spor|yuzme|futbol|basketbol)/, 'ball', 'backpack', 'Spor çantasını hazırla.'],
 ];
-export function preparations(e, list) {
-  const title = normalize(e.title);
-  return PREP.filter(([words]) => words.test(title)).slice(0, 2).map(([, tip]) => {
+const kindsOf = (e) => KINDS.filter(([words]) => words.test(normalize(e.title)));
+export function preparations(e, list, now = new Date()) {
+  return kindsOf(e).slice(0, 2).map(([, , , tip]) => {
+    if (tip === 'exam') {
+      return e.start && dayOf(e, now) === 0 ? 'Kalemlerini ve silgini yanına al. Başarılar!' : 'Kalemlerini ve silgini kalemliğe koy. Akşam erken yatmayı unutma.';
+    }
     if (tip !== 'shopping') return tip;
     return list.length ? `Alışveriş listende şunlar var: ${list.join(', ')}.` : 'Alışveriş listen boş. Eksikleri söyle, ekleyeyim.';
   });
+}
+const dateParts = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: TZ });
+// Aynadaki sahneler: scene etkinliğin kendisi, after hazırlığı (yoksa null)
+export function eventScenes(e) {
+  const [, scene = 'day', after = null] = kindsOf(e)[0] || [];
+  const at = Object.fromEntries(dateParts.formatToParts(startOf(e)).map((p) => [p.type, Number(p.value)]));
+  return { scene, after, opts: { day: at.day, year: at.month === 12 ? at.year + 1 : at.year } };
 }
 
 // day: 0 bugün, 1 yarın, null önümüzdeki 7 gün
 export function summary(events, list, day = null, now = new Date()) {
   const rows = events.filter((e) => day === null || dayOf(e, now) === day)
-    .map((e) => ({ title: e.title, when: whenText(e, now), place: e.place || '', tips: preparations(e, list) }));
+    .map((e) => ({ title: e.title, when: whenText(e, now), place: e.place || '', tips: preparations(e, list, now), ...eventScenes(e) }));
   const span = day === null ? 'Önümüzdeki yedi günde' : ['Bugün', 'Yarın'][day];
   if (!rows.length) return { rows, parts: [`${span} takviminde bir şey görünmüyor.`] };
   const seen = new Set();

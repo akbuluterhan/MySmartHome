@@ -7,10 +7,10 @@ export function noise(i, k = 0) {
   const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
   return s - Math.floor(s);
 }
-const wrap = (v) => v - Math.floor(v);
-const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+export const wrap = (v) => v - Math.floor(v);
+export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 // a'dan b'ye giderken 0'dan 1'e yumuşak geçiş (a > b de olabilir).
-const step = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+export const step = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 /*
  * Yüzler. pose: { yaw, pitch, roll (baş eğme), lookX, lookY, lid (1 açık), mouth (0..1),

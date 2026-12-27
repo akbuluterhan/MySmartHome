@@ -15,6 +15,11 @@ header { position: absolute; top: max(var(--pad), env(safe-area-inset-top)); lef
 .temp { font-size: clamp(64px, 15vmin, 160px); font-weight: 200; line-height: 1; }
 #w-text { font-size: clamp(16px, 2.6vmin, 26px); }
 #w-days { position: fixed; left: var(--pad); right: var(--pad); bottom: calc(max(var(--pad), env(safe-area-inset-bottom)) + 84px + clamp(56px, 10vmin, 104px)); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 28px; list-style: none; padding: 0; color: var(--muted); font-size: clamp(14px, 2.1vmin, 21px); font-variant-numeric: tabular-nums; }
+.event { max-width: 56vw; }
+#e-when { color: var(--accent); font-size: clamp(18px, 3vmin, 32px); }
+#e-title { font-size: clamp(24px, 5.4vmin, 58px); font-weight: 300; line-height: 1.12; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#e-place { color: var(--muted); font-size: clamp(15px, 2.4vmin, 24px); }
+body[data-view="event"] #next { display: none; }
 @keyframes rise { from { opacity: 0; } }
 
 .recipe { position: absolute; inset: 16% var(--pad) 22%; max-width: 900px; margin: auto; overflow-y: auto; background: #000; }

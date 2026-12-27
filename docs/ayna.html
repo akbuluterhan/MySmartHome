@@ -23,6 +23,12 @@
     <ul id="w-days"></ul>
   </section>
 
+  <section id="event" class="weather event" hidden aria-label="Takvim">
+    <p id="e-when"></p>
+    <p id="e-title"></p>
+    <p id="e-place"></p>
+  </section>
+
   <section id="recipe" class="recipe" hidden aria-label="Tarif"></section>
 
   <p id="say" class="say" role="status"></p>
@@ -42,17 +48,37 @@
         <option value="ejderha">Ejderha</option>
       </select>
     </label>
-    <label><span class="sr">Hava örneği</span>
+    <label><span class="sr">Hava ve takvim örnekleri</span>
       <select id="demo">
-        <option value="">Hava örneği</option>
-        <option value="clear">Güneş</option>
-        <option value="night">Gece</option>
-        <option value="partly">Parçalı bulut</option>
-        <option value="cloud">Bulut</option>
-        <option value="fog">Sis</option>
-        <option value="rain">Yağmur</option>
-        <option value="snow">Kar</option>
-        <option value="storm">Fırtına</option>
+        <option value="">Örnekler</option>
+        <optgroup label="Hava">
+          <option value="clear">Güneş</option>
+          <option value="clear+uv">Yakıcı güneş</option>
+          <option value="clear+hot">Aşırı sıcak</option>
+          <option value="partly">Parçalı bulut</option>
+          <option value="cloud">Bulut</option>
+          <option value="cloud+cold">Soğuk</option>
+          <option value="cloud+wind">Kuvvetli rüzgâr</option>
+          <option value="fog">Sis</option>
+          <option value="rain">Yağmur</option>
+          <option value="snow">Kar</option>
+          <option value="storm">Fırtına</option>
+          <option value="night">Gece</option>
+        </optgroup>
+        <optgroup label="Takvim">
+          <option value="event:Sınav">Sınav</option>
+          <option value="event:Yılbaşı gecesi">Yılbaşı gecesi</option>
+          <option value="event:Doğum günü">Doğum günü</option>
+          <option value="event:Düğün">Düğün</option>
+          <option value="event:Akşam yemeği daveti">Akşam yemeği daveti</option>
+          <option value="event:Doktor randevusu">Doktor randevusu</option>
+          <option value="event:Uçuş">Uçuş</option>
+          <option value="event:Araç muayenesi">Araç muayenesi</option>
+          <option value="event:Toplantı">Toplantı</option>
+          <option value="event:Okul gösterisi">Okul gösterisi</option>
+          <option value="event:Futbol maçı">Futbol maçı</option>
+          <option value="event:Kargo gelecek">Kargo gelecek</option>
+        </optgroup>
       </select>
     </label>
     <a href="index.html">Telefon ekranı</a>

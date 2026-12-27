@@ -188,6 +188,27 @@ const SOUNDS = {
     for (let t = flashIn + 0.35, k = 0; t < SCENE_S; t += LIGHTNING_S * 2, k += 1) thunder(s, t, k % 2 === 0);
   },
 };
+// Kâğıtta gezen kalem: exam sahnesindeki satırlarla birlikte
+function scribble(s) {
+  const g = gain(s.ctx, 0, s.out);
+  for (let row = 0; row < 4; row += 1) {
+    for (let t = 1.2 + row * 1.8; t < 1.2 + row * 1.8 + 1.5; t += between(0.08, 0.16)) {
+      g.gain.setTargetAtTime(between(0.15, 0.5), s.t0 + t, 0.015);
+      g.gain.setTargetAtTime(0.04, s.t0 + t + 0.06, 0.02);
+    }
+    g.gain.setTargetAtTime(0, s.t0 + 1.2 + row * 1.8 + 1.55, 0.03);
+  }
+  noise(s, filter(s.ctx, 'bandpass', 3200, 0.8, g), { length: 9 });
+}
+function fireworks(s) {
+  for (let t = 0.6; t < 20; t += between(0.4, 1)) {
+    const out = side(s.ctx, between(-0.8, 0.8), s.out);
+    tone(s, blip(s, out, t, 0.5, 0.025, 0.1), t, 0.55, [[0, 700], [0.5, 1900]]);
+    noise(s, filter(s.ctx, 'lowpass', between(500, 1100), 0.4, blip(s, out, t + 0.6, 0.9, 0.9, 0.01)), { brown: true, at: t + 0.6, length: 1 });
+    noise(s, filter(s.ctx, 'highpass', 3000, 0.4, blip(s, out, t + 0.75, 0.8, 0.05, 0.05)), { at: t + 0.75, length: 0.9 });
+  }
+}
+Object.assign(SOUNDS, { exam: scribble, fireworks, newyear: fireworks });
 export const SOUND_KINDS = Object.keys(SOUNDS);
 
 // Sahneyi ctx'e kurar, durdurulacak kaynakları döndürür.
