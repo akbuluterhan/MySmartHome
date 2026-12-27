@@ -16,6 +16,20 @@ export function samples(base64) {
   return out;
 }
 
+// Aynı ses, <audio> ile çalınabilecek dosya olarak.
+export function wav({ audio, rate }) {
+  const raw = atob(audio);
+  const bytes = new Uint8Array(44 + raw.length);
+  const head = new DataView(bytes.buffer);
+  const word = (at, text) => [...text].forEach((c, i) => { bytes[at + i] = c.charCodeAt(0); });
+  word(0, 'RIFF'); head.setUint32(4, 36 + raw.length, true); word(8, 'WAVEfmt ');
+  head.setUint32(16, 16, true); head.setUint16(20, 1, true); head.setUint16(22, 1, true);
+  head.setUint32(24, rate, true); head.setUint32(28, rate * 2, true); head.setUint16(32, 2, true); head.setUint16(34, 16, true);
+  word(36, 'data'); head.setUint32(40, raw.length, true);
+  for (let i = 0; i < raw.length; i += 1) bytes[44 + i] = raw.charCodeAt(i);
+  return bytes;
+}
+
 const none = { get: async () => null, put: async () => {} };
 function deviceStore() {
   if (!globalThis.caches) return none;
@@ -36,6 +50,7 @@ function deviceStore() {
 
 export function createVoice({ call, connected, store = deviceStore(), now = Date.now }) {
   let restUntil = 0;
+  let problem = ''; // son denemenin hatası
   const pending = new Map(); // Önceden istenen söz ikinci kez istenmesin.
 
   async function fetchVoice(text, keep) {
@@ -46,10 +61,12 @@ export function createVoice({ call, connected, store = deviceStore(), now = Date
     const timer = setTimeout(() => ctrl.abort(), patience(text));
     try {
       const { audio, rate } = await call('speak', { text }, ctrl.signal);
-      if (!audio) return null;
+      if (!audio) { problem = 'empty'; return null; }
+      problem = '';
       if (keep) store.put(text, { audio, rate }).catch(() => {});
       return { audio, rate };
     } catch (e) {
+      problem = e?.code || (ctrl.signal.aborted ? 'timeout' : 'failed');
       restUntil = now() + (REST_MS[e?.code] ?? 60 * 1000);
       return null;
     } finally {
@@ -63,6 +80,7 @@ export function createVoice({ call, connected, store = deviceStore(), now = Date
       if (!pending.has(text)) pending.set(text, fetchVoice(text, keep).finally(() => pending.delete(text)));
       return pending.get(text);
     },
+    why: () => (connected() ? problem : 'not_connected'),
     maybe: () => connected() && restUntil !== Infinity,
   };
 }

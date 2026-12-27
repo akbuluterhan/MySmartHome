@@ -131,6 +131,28 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
     speechSynthesis.speak(opener);
   }, { capture: true, once: true });
 }
+// Doğal ses neden kullanılamadı: ses düğmesiyle deneyince ekranda yazar.
+let voiceNote = '';
+const WHY = {
+  not_connected: 'Bu cihaz Google’a bağlı değil. Telefon ekranında “Papatya” yazısına, sonra Google bağlantısı’na dokun.',
+  bad_key: 'Google bağlantısının parolası yanlış.',
+  unknown_action: 'Google’daki köprü kodu eski. Yeni sürüm olarak dağıtılması gerekiyor.',
+  no_gemini_key: 'Köprüde Gemini anahtarı yok.',
+  rate_limited: 'Gemini’nin bugünkü ücretsiz ses sınırı doldu.',
+  timeout: 'Gemini sesi zamanında gelmedi.',
+  empty: 'Gemini ses göndermedi.',
+  failed: 'Gemini’nin sesine ulaşamadım.',
+  blocked: 'Ses geldi ama telefon çalmaya izin vermedi.',
+};
+function testVoice() {
+  say(CHARACTERS[who].test, undefined, () => {
+    if (who !== 'ciddi') return;
+    const note = voiceNote || (voice.maybe() ? '' : WHY[voice.why()]);
+    $('say').textContent = note ? `Şu an cihazın sesiyle konuşuyorum. ${note}` : 'Şu an Gemini’nin sesiyle konuşuyorum.';
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => { $('say').textContent = ''; }, 15000);
+  });
+}
 let sayId = 0;
 let sayTimer;
 let voicing = false; // Kendi sesini "Minçu" sanıp uyanmasın.
@@ -154,10 +176,11 @@ function say(text, parts = [text], onEnd = null, { local = false, keep = true } 
   voice.load(whole, keep).then(async (clip) => {
     if (!alive()) return;
     const data = clip && samples(clip.audio);
-    if (!data?.length || !(await ambience.speak(data, clip.rate, finish, alive))) {
-      if (alive()) sayOnDevice(parts, onEnd);
+    if (!data?.length || !(await ambience.speak(clip, data, finish, alive))) {
+      if (alive()) { voiceNote = clip ? WHY.blocked : WHY[voice.why()] || WHY.failed; sayOnDevice(parts, onEnd); }
       return;
     }
+    voiceNote = '';
     voicing = true;
     showSound('');
     setMode('talk');
@@ -509,7 +532,8 @@ $('sound').addEventListener('click', () => {
     return;
   }
   showSound(turkishVoice() === null && !voice.maybe() ? 'missing' : '');
-  say(trouble ? TROUBLE[trouble][1] : CHARACTERS[who].test);
+  if (trouble) say(TROUBLE[trouble][1]);
+  else testVoice();
 });
 $('controls').addEventListener('submit', (e) => {
   e.preventDefault();

@@ -1,5 +1,6 @@
 // Hava animasyonlarının sesleri. Dosya yok: hepsi Web Audio ile o anda üretilir.
 import { LIGHTNING_S } from './face/scenes.js';
+import { wav } from './voice.js';
 
 const SCENE_S = 40; // Sesler baştan bu süre için sıraya konur; sahne daha kısa sürer.
 const LEVEL = { idle: 1, talk: 0.3, think: 0.5, listen: 0 }; // Mikrofon dinlerken sus.
@@ -266,6 +267,29 @@ export function createAmbience() {
     try { if (navigator.audioSession) navigator.audioSession.type = (scene || speaking) && !mic ? 'playback' : 'auto'; } catch { /* eski Safari */ }
   };
 
+  // iPhone Web Audio'yu geri vermezse yedek: ilk dokunuşta izni alınmış tek bir <audio>.
+  let player;
+  document.addEventListener('click', () => {
+    player = new Audio(URL.createObjectURL(new Blob([wav({ audio: btoa('\0'.repeat(960)), rate: 24000 })], { type: 'audio/wav' })));
+    player.play().catch(() => {});
+  }, { capture: true, once: true });
+  async function speakFile(bytes, onEnd, alive) {
+    if (!player) return false;
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+    const me = { stop() { player.pause(); URL.revokeObjectURL(url); } };
+    player.src = url;
+    speaking = me;
+    session();
+    player.onended = () => { if (speaking === me) { speaking = null; session(); URL.revokeObjectURL(url); onEnd(); } };
+    try {
+      await player.play();
+    } catch {
+      if (speaking === me) hush();
+      return false;
+    }
+    if (!alive()) { if (speaking === me) hush(); return false; }
+    return true;
+  }
   function hush() {
     const src = speaking;
     speaking = null;
@@ -278,12 +302,14 @@ export function createAmbience() {
     stop,
     hush,
     // Sözü çalar; çalamazsa false döner. alive: bu arada başka söz başladıysa vazgeç.
-    async speak(data, rate, onEnd, alive) {
+    async speak(clip, data, onEnd, alive) {
+      const { rate } = clip;
       open();
-      if (!ctx) return false;
+      if (!ctx) return speakFile(wav(clip), onEnd, alive);
       if (ctx.state !== 'running') {
-        await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => { setTimeout(r, 700); })]);
-        if (!alive() || ctx.state !== 'running') return false;
+        await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => { setTimeout(r, 1200); })]);
+        if (!alive()) return false;
+        if (ctx.state !== 'running') return speakFile(wav(clip), onEnd, alive);
       }
       hush();
       const buffer = ctx.createBuffer(1, data.length, rate);

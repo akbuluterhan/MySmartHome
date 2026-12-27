@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createVoice, samples } from '../docs/js/voice.js';
+import { createVoice, samples, wav } from '../docs/js/voice.js';
 import { weatherReply } from '../docs/js/shared.js';
 
 function setup(reply) {
@@ -39,6 +39,7 @@ test('sınır dolunca ara verir, eski köprüde bir daha denemez', async () => {
   const old = setup(fail('unknown_action'));
   await old.voice.load('a');
   assert.equal(old.voice.maybe(), false);
+  assert.equal(old.voice.why(), 'unknown_action');
 });
 
 test('ham ses sayılara çevrilir', () => {
@@ -50,4 +51,10 @@ test('hava cevabı günlük dille', () => {
   const w = { temp: 11, feels: 7, text: 'Yağmurlu', kind: 'rain', days: [{ rain: 85 }, { max: 9, text: 'Kapalı' }] };
   assert.equal(weatherReply({ name: 'İstanbul' }, w, 0), 'Şu an İstanbul 11 derece, yağmur yağıyor. Hissedilen 7.');
   assert.equal(weatherReply({ name: 'Bulunduğun yer' }, w, 1), 'Yarın burası en fazla 9 derece, hava kapalı olacak.');
+});
+
+test('ham ses, dosya olarak da doğru başlıkla verilir', () => {
+  const b = Buffer.from(wav({ audio: Buffer.from([1, 2, 3, 4]).toString('base64'), rate: 24000 }));
+  assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 16), 'RIFFWAVEfmt ');
+  assert.deepEqual([b.readUInt32LE(4), b.readUInt32LE(24), b.readUInt32LE(40), b.length], [40, 24000, 4, 48]);
 });
