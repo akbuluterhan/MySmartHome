@@ -349,7 +349,8 @@ function showWakePanel(message) {
     ] : []),
     button('mic-test', 'Mikrofonu dene', () => showMicTest()),
     button('bridge', 'Google bağlantısı', () => showBridge()),
-    el('a', { className: 'action', href: 'ayna.html', textContent: 'Yüzümü tam ekran aç' }));
+    el('a', { className: 'action', href: 'ayna.html', textContent: 'Yüzümü tam ekran aç' }),
+    el('a', { className: 'action', href: 'panel.html', textContent: 'Tablet panelini aç' }));
   showWake($('wake').getAttribute('aria-pressed') === 'true');
 }
 /* Mikrofon denemesi: önce ses geliyor mu, sonra yazıya çevriliyor mu */

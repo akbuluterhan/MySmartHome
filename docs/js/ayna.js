@@ -579,6 +579,9 @@ $('demo').addEventListener('change', (e) => {
   playSteps([{ text: `Örnek: ${label}.`, ms: advice.length ? 5500 : WEATHER_MS, show: () => showScene(kind) }, ...advice]);
 });
 
+// Tablet panelindeki kartlar da Minçu'ya soru sorabilir.
+document.addEventListener('mincu-ask', (e) => handle(e.detail));
+
 /* Ekran açık kalsın */
 async function keepAwake() {
   if (document.hidden) return;

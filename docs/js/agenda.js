@@ -12,10 +12,13 @@ function localList() {
 export async function getList() {
   return connected() ? clean((await call('list')).items) : localList();
 }
+const listWatchers = new Set();
+export const watchList = (fn) => listWatchers.add(fn);
 async function saveList(items) {
-  if (connected()) return clean((await call('list', { items })).items);
-  write(LIST_KEY, JSON.stringify(items));
-  return items;
+  const saved = connected() ? clean((await call('list', { items })).items) : items;
+  if (!connected()) write(LIST_KEY, JSON.stringify(items));
+  listWatchers.forEach((fn) => fn(saved));
+  return saved;
 }
 // "ekmeği" ile "ekmek", "sütü" ile "süt" aynı sayılır.
 const SOFT = { k: 'g', c: 'c', p: 'b', t: 'd' };
