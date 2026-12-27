@@ -91,22 +91,23 @@
   </main>
 
   <aside class="cards" aria-label="Kontrol paneli">
-    <section class="card" aria-labelledby="t-weather">
+    <section class="card" aria-labelledby="t-leave">
       <div class="top">
-        <h2 id="t-weather">Hava</h2>
+        <h2 id="t-leave">Çıkarken</h2>
         <label><span class="sr">Şehir</span><select id="p-city"></select></label>
+        <button id="p-leave" type="button">Çıkıyorum</button>
       </div>
       <button id="p-weather" type="button" class="now">
         <span id="p-icon" aria-hidden="true"></span>
         <span id="p-temp">--°</span>
         <span id="p-text">Yükleniyor…</span>
       </button>
-      <ul id="p-days"></ul>
+      <ul id="p-carry" aria-label="Yanına al"></ul>
     </section>
 
     <section class="card" aria-labelledby="t-home">
       <div class="top">
-        <h2 id="t-home">Ev <small>deneme, gerçek cihaz bağlı değil</small></h2>
+        <h2 id="t-home">Ev <b id="p-count"></b><small>deneme, gerçek cihaz bağlı değil</small></h2>
         <button id="p-off" type="button" class="small">Hepsini kapat</button>
       </div>
       <div id="p-devices"></div>

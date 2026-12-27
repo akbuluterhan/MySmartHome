@@ -239,6 +239,7 @@ function handle(raw) {
     case 'recipe': showRecipe(intent.id); return;
     case 'recipe-list': showRecipeList(); reply('Hangisini yapalım?'); return;
     case 'recipe-unknown': showRecipeList(); reply('Bu tarif henüz yok. Şimdilik bunlar var:'); return;
+    case 'leaving': showWeather(null, 0); return;
     case 'weather': showWeather(intent.city, intent.day); return;
     case 'calendar': showAgenda(intent.day); return;
     case 'calendar-edit': reply('Takvimi yalnızca okuyabiliyorum.'); return;
@@ -350,7 +351,7 @@ function showWakePanel(message) {
     button('mic-test', 'Mikrofonu dene', () => showMicTest()),
     button('bridge', 'Google bağlantısı', () => showBridge()),
     el('a', { className: 'action', href: 'ayna.html', textContent: 'Yüzümü tam ekran aç' }),
-    el('a', { className: 'action', href: 'panel.html', textContent: 'Tablet panelini aç' }));
+    el('a', { className: 'action', href: 'panel.html', textContent: 'Kapı panelini aç' }));
   showWake($('wake').getAttribute('aria-pressed') === 'true');
 }
 /* Mikrofon denemesi: önce ses geliyor mu, sonra yazıya çevriliyor mu */

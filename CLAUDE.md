@@ -6,7 +6,7 @@
 
 - **Ekran ve mikrofon:** Eski iPhone X (iOS 16), sürekli şarjda, Safari'de web sayfasını açar.
 - **Hub:** Mini PC üzerinde Home Assistant, ses tanıma ve Minçu. Henüz alınmadı.
-- **Ekranlar:** Girişte akıllı ayna, mutfakta monitör (en az 17"). Arkalarındaki Raspberry Pi yalnızca sayfayı tam ekran gösterir.
+- **Ekranlar:** Giriş kapısının yanında 12-13" Android tablet (`panel.html`; akıllı aynanın yerine): evden çıkarken hava, unutulmaması gerekenler ve açık kalan ışıklar. Mutfak ekranı sonra. Henüz alınmadı.
 - **Odalar:** Her odada mikrofon-hoparlör; kamera yok.
 - **Zekâ:** Büyüklerin soruları ve bilinmeyen tarifler için Gemini API (ücretsiz katman), Google Apps Script köprüsü üzerinden. Takvim de aynı köprüden okunur.
 - **Cihazlar:** Akıllı priz ve anahtarlar Home Assistant üzerinden kontrol edilecek. Henüz alınmadı.
@@ -42,7 +42,7 @@ Derleme adımı ve bağımlılık yok; `docs/` düz HTML/CSS/JS (GitHub Pages bu
 - `docs/js/speech.js`: Safari konuşma tanıma (tek komut ve sürekli dinleme); HTTPS ister
 - `docs/js/mictest.js`: mikrofona ses gelip gelmediğini ölçen deneme (kayıt yok)
 - `docs/js/wake.js`: "Minçu" sözünü benzer yazımlardan ve kullanıcının öğrettiği yazımlardan (yalnızca cihazda saklanır) tanır
-- `docs/panel.html`, `docs/js/panel.js`: tablet paneli; solda ayna ekranı (aynı `ayna.js`), sağda hava, cihaz, takvim ve alışveriş kartları
+- `docs/panel.html`, `docs/js/panel.js`: kapı yanındaki tablet paneli; solda ayna ekranı (aynı `ayna.js`), sağda çıkarken alınacaklar, cihaz, takvim ve alışveriş kartları. “Çıkıyorum” açık kalanları, havayı ve bugünü kısaca söyler
 - `docs/js/ayna.js`: ayna ekranı; `docs/js/face/`: ışık küresi (`being.js`), hayvan yüzleri (`head.js`), sahneler (`scenes.js`), çizim (`face.js`)
 - `docs/js/face/props.js`: şemsiye, kalkan, kâğıt kalem gibi eşya sahneleri (hava önerileri ve takvim); `docs/js/advice.js`: hangi havada hangi öneri
 - `docs/js/characters.js`: kimlikler ve “köpek ol”, “ciddi ol” gibi sözler

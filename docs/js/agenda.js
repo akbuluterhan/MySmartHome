@@ -75,19 +75,19 @@ export function whenText(e, now = new Date()) {
   return e.allDay ? day : `${day} ${timeFmt.format(startOf(e))}`;
 }
 
-// Etkinlik türü: sözler, etkinliğin sahnesi, hazırlığın sahnesi, öneri (props.js'teki adlar)
+// Etkinlik türü: sözler, etkinliğin sahnesi, hazırlığın sahnesi, öneri (props.js'teki adlar), çıkarken alınacak
 const KINDS = [
   [/\b(yilbasi|yeni yil)/, 'fireworks', 'newyear', 'Şimdiden mutlu yıllar!'],
-  [/\b(sinav|yazili\b)/, 'exam', 'penholder', 'exam'],
-  [/\b(dogum gun|yas gun)/, 'cake', 'gift', 'Hediyeyi hazırla.'],
-  [/\b(dugun|nikah|yildonum)|(^|[^\d\s]\s*)\bnisan/, 'rings', 'gift', 'Hediyeyi hazırla.'],
+  [/\b(sinav|yazili\b)/, 'exam', 'penholder', 'exam', 'Kalem, silgi'],
+  [/\b(dogum gun|yas gun)/, 'cake', 'gift', 'Hediyeyi hazırla.', 'Hediye'],
+  [/\b(dugun|nikah|yildonum)|(^|[^\d\s]\s*)\bnisan/, 'rings', 'gift', 'Hediyeyi hazırla.', 'Hediye'],
   [/\b(yemek|yemeg|davet|misafir|mangal|kahvalti|iftar|piknik)/, 'dinner', 'bag', 'shopping'],
-  [/\b(arac|araba|servis)/, 'car', 'card', 'Ruhsatını yanına al.'],
-  [/\b(doktor|disci|dis hekim|hastane|muayene|tahlil|asi\b)/, 'health', 'card', 'Kimliğini ve varsa eski sonuçlarını yanına al.'],
-  [/\b(ucus|ucak|seyahat|tatil|otobus|tren|yolculuk)/, 'plane', 'suitcase', 'Biletini, kimliğini ve valizini hazırla.'],
-  [/\b(toplanti|sunum|gorusme|mulakat)/, 'meeting', 'checklist', 'Notlarına ve cihazının şarjına bak.'],
-  [/\b(veli|okul|gosteri)/, 'book', 'backpack', 'Okul için gerekenleri akşamdan hazırla.'],
-  [/\b(mac\b|maci|antrenman|spor|yuzme|futbol|basketbol)/, 'ball', 'backpack', 'Spor çantasını hazırla.'],
+  [/\b(arac|araba|servis)/, 'car', 'card', 'Ruhsatını yanına al.', 'Ruhsat'],
+  [/\b(doktor|disci|dis hekim|hastane|muayene|tahlil|asi\b)/, 'health', 'card', 'Kimliğini ve varsa eski sonuçlarını yanına al.', 'Kimlik, eski sonuçlar'],
+  [/\b(ucus|ucak|seyahat|tatil|otobus|tren|yolculuk)/, 'plane', 'suitcase', 'Biletini, kimliğini ve valizini hazırla.', 'Bilet, kimlik, valiz'],
+  [/\b(toplanti|sunum|gorusme|mulakat)/, 'meeting', 'checklist', 'Notlarına ve cihazının şarjına bak.', 'Notlar'],
+  [/\b(veli|okul|gosteri)/, 'book', 'backpack', 'Okul için gerekenleri akşamdan hazırla.', 'Okul eşyaları'],
+  [/\b(mac\b|maci|antrenman|spor|yuzme|futbol|basketbol)/, 'ball', 'backpack', 'Spor çantasını hazırla.', 'Spor çantası'],
 ];
 const kindsOf = (e) => KINDS.filter(([words]) => words.test(normalize(e.title)));
 export function preparations(e, list, now = new Date()) {
@@ -98,6 +98,11 @@ export function preparations(e, list, now = new Date()) {
     if (tip !== 'shopping') return tip;
     return list.length ? `Alışveriş listende şunlar var: ${list.join(', ')}.` : 'Alışveriş listen boş. Eksikleri söyle, ekleyeyim.';
   });
+}
+// Bugünkü etkinlikler için yanına alınacaklar: [{ item, why }]
+export function toCarry(events, now = new Date()) {
+  return events.filter((e) => dayOf(e, now) === 0).flatMap((e) => kindsOf(e).slice(0, 2)
+    .filter(([, , , , item]) => item).map(([, , , , item]) => ({ item, why: e.title })));
 }
 const dateParts = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: TZ });
 // Aynadaki sahneler: scene etkinliğin kendisi, after hazırlığı (yoksa null)

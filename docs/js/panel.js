@@ -1,10 +1,11 @@
-// Tablet panelinin sağ tarafı: hava, cihazlar, takvim ve alışveriş. Minçu'nun kendisi ayna.js'te.
+// Kapı yanındaki panelin sağ tarafı: çıkarken alınacaklar, cihazlar, takvim ve alışveriş. Minçu'nun kendisi ayna.js'te.
 import { CITIES } from './cities.js';
 import { listDevices, setDevice, watchDevices } from './devices.js';
 import { fetchWeather } from './weather.js';
 import { AUTO, isAuto, currentPlace } from './place.js';
 import { call, connected } from './bridge.js';
-import { summary, getList, shopping, watchList } from './agenda.js';
+import { weatherAdvice } from './advice.js';
+import { summary, toCarry, getList, shopping, watchList } from './agenda.js';
 import { CITY_KEY, savedCity, write } from './shared.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,8 +16,28 @@ function el(tag, props = {}, ...children) {
 }
 const ask = (text) => document.dispatchEvent(new CustomEvent('mincu-ask', { detail: text }));
 
+/* Yanına al: havaya ve bugünkü etkinliklere göre */
+const TICK_MS = 60 * 60 * 1000; // İşaret bir saat durur; sonra çıkan için liste baştan başlar.
+const ticks = new Map();
+let carryWeather = [];
+let carryEvents = [];
+function showCarry() {
+  const seen = new Set();
+  const things = [...carryWeather, ...carryEvents].filter(({ item }) => !seen.has(item) && seen.add(item));
+  $('p-carry').replaceChildren(...(things.length ? things.map(({ item, why }) => {
+    const b = el('button', { type: 'button', className: 'item' }, el('span', {}, item, el('small', { textContent: why })));
+    b.setAttribute('aria-pressed', Date.now() - (ticks.get(item) ?? -TICK_MS) < TICK_MS);
+    b.addEventListener('click', () => {
+      if (b.getAttribute('aria-pressed') === 'true') ticks.delete(item);
+      else ticks.set(item, Date.now());
+      showCarry();
+    });
+    return el('li', {}, b);
+  }) : [el('li', { textContent: 'Bugün için özel bir şey görünmüyor.' })]));
+}
+$('p-leave').addEventListener('click', () => ask('çıkıyorum'));
+
 /* Hava */
-const dayFmt = new Intl.DateTimeFormat('tr-TR', { weekday: 'short', timeZone: 'UTC' });
 let weatherRequest = 0;
 async function showWeather() {
   const mine = ++weatherRequest;
@@ -25,17 +46,14 @@ async function showWeather() {
     if (mine !== weatherRequest) return;
     $('p-icon').textContent = w.icon;
     $('p-temp').textContent = `${w.temp}°`;
-    $('p-text').textContent = `${w.text}, hissedilen ${w.feels}°`;
-    $('p-days').replaceChildren(...w.days.map((d, i) => el('li', {},
-      el('span', { className: 'd', textContent: ['Bugün', 'Yarın'][i] || dayFmt.format(new Date(`${d.date}T12:00:00Z`)) }),
-      el('span', { className: 'i', textContent: d.icon, title: d.text }),
-      el('span', { textContent: `${d.min}° / ${d.max}°` }))));
+    $('p-text').textContent = `${w.text}, hissedilen ${w.feels}°, bugün en yüksek ${w.days[0].max}°`;
+    carryWeather = weatherAdvice(w).filter((x) => x.carry).map((x) => ({ item: x.carry, why: 'Hava' }));
+    showCarry();
   } catch {
     if (mine !== weatherRequest) return;
     $('p-icon').textContent = '';
     $('p-temp').textContent = '--°';
     $('p-text').textContent = 'Hava durumu alınamadı.';
-    $('p-days').replaceChildren();
   }
 }
 $('p-city').append(el('option', { value: AUTO, textContent: 'Konumum' }), ...CITIES.map((c) => el('option', { value: c.name, textContent: c.name })));
@@ -58,7 +76,9 @@ function showDevices() {
     b.setAttribute('aria-pressed', d.on);
     b.lastChild.textContent = d.on ? 'Açık' : 'Kapalı';
   });
-  $('p-off').disabled = !devices.some((d) => d.on);
+  const on = devices.filter((d) => d.on).length;
+  $('p-count').textContent = on ? `${on} açık` : '';
+  $('p-off').disabled = !on;
 }
 watchDevices(showDevices);
 $('p-off').addEventListener('click', () => listDevices().filter((d) => d.on).forEach((d) => setDevice(d.id, false)));
@@ -71,8 +91,11 @@ async function showAgenda() {
     return;
   }
   try {
-    const { rows } = summary((await call('calendar')).events, []);
-    $('p-agenda').replaceChildren(...(rows.length ? rows.map((r) => el('li', {}, el('span', { className: 'w', textContent: r.when }), r.title))
+    const { events } = await call('calendar');
+    const { rows } = summary(events, []);
+    carryEvents = toCarry(events);
+    showCarry();
+    $('p-agenda').replaceChildren(...(rows.length ? rows.map((r) => el('li', { className: r.when.startsWith('Bugün') ? 'today' : '' }, el('span', { className: 'w', textContent: r.when }), r.title))
       : [el('li', { textContent: 'Önümüzdeki yedi gün boş.' })]));
   } catch {
     // Eski etkinlikler dursun; hiç yoksa nedenini yaz.
@@ -135,7 +158,7 @@ async function loadList() {
 }
 
 /* Yenileme: ekran sürekli açık durur. */
-function refresh() { showAgenda(); loadList(); }
+function refresh() { showCarry(); showAgenda(); loadList(); }
 showDevices();
 showWeather();
 refresh();
