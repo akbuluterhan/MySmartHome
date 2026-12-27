@@ -6,7 +6,8 @@ import { parseIntent, isChat, understanding } from './intent.js';
 import { createSpeech } from './speech.js';
 import { afterWakeWord, WAKE_NAME } from './wake.js';
 import { currentPlace, MISSED } from './place.js';
-import { gemini } from './bridge.js';
+import { gemini, call, connected } from './bridge.js';
+import { createVoice, samples } from './voice.js';
 import { agenda, summary, shopping, watchNext, linkError } from './agenda.js';
 import { createPlay } from './play.js';
 import { TZ, UNCLEAR, weatherReply, savedNames, read, write, KIDS_KEY, ANIMAL_KEY } from './shared.js';
@@ -30,6 +31,7 @@ const KIDS_MS = 5 * 60 * 1000; // Bu kadar sessizlikten sonra ciddi yüze döner
 
 const face = createFace($('face'));
 const ambience = createAmbience();
+const voice = createVoice({ call, connected });
 const learned = savedNames();
 const chat = createChat(window.claude || gemini);
 const play = createPlay();
@@ -106,11 +108,14 @@ const TROUBLE = {
   missing: ['Türkçe ses yok', 'Bu cihazda Türkçe ses yüklü değil. Cihazın ayarlarından Türkçe konuşma sesi ekleyip tarayıcıyı yeniden aç.'],
   blocked: ['Ses çıkmıyor', 'Tarayıcı sesi başlatamadı. Bu düğmeyle sesi kapatıp aç; olmazsa sayfayı Chrome’da aç.'],
 };
+// Edge'in doğal sesleri listede robotik olandan sonra gelebiliyor.
+const isNatural = (v) => /natural|neural|premium|enhanced|geliştirilmiş/i.test(v.name);
 // Türkçe ses; liste tümüyle boşsa (bazı telefonlar) seçimi cihaza bırakmak için undefined, yoksa null.
 function turkishVoice() {
   if (!window.speechSynthesis) return null;
   const voices = speechSynthesis.getVoices();
-  return voices.find((v) => /^tr\b|^tr_/i.test(v.lang)) || (voices.length ? null : undefined);
+  const turkish = voices.filter((v) => /^tr\b|^tr_/i.test(v.lang));
+  return turkish.find(isNatural) || turkish[0] || (voices.length ? null : undefined);
 }
 function showSound(problem = trouble) {
   trouble = problem;
@@ -129,8 +134,50 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
 let sayId = 0;
 let sayTimer;
 let voicing = false; // Kendi sesini "Minçu" sanıp uyanmasın.
-function say(text, parts = [text], onEnd = null) {
+// Önce Gemini'nin doğal sesi denenir. local: yapay zekâya gitmeyecek ya da bekletmeyecek sözler.
+function say(text, parts = [text], onEnd = null, { local = false, keep = true } = {}) {
   hush();
+  const id = sayId;
+  const alive = () => id === sayId;
+  if (!sound || local || who !== 'ciddi' || !voice.maybe()) { sayOnDevice(parts, onEnd); return; }
+  const whole = parts.join(' ');
+  setMode('think');
+  $('say').textContent = parts[0];
+  const finish = () => {
+    if (!alive()) return;
+    voicing = false;
+    clearTimeout(sayTimer);
+    setMode('idle');
+    sayTimer = setTimeout(() => { if (alive()) $('say').textContent = ''; }, 7000);
+    onEnd?.();
+  };
+  voice.load(whole, keep).then(async (clip) => {
+    if (!alive()) return;
+    const data = clip && samples(clip.audio);
+    if (!data?.length || !(await ambience.speak(data, clip.rate, finish, alive))) {
+      if (alive()) sayOnDevice(parts, onEnd);
+      return;
+    }
+    voicing = true;
+    showSound('');
+    setMode('talk');
+    // Yazı, sesin neresinde olunduğuna göre ilerler.
+    const length = (data.length / clip.rate) * 1000;
+    let spoken = 0;
+    const turnPage = (i) => {
+      if (!alive()) return;
+      $('say').textContent = parts[i];
+      const share = parts[i].length / whole.length;
+      spoken += share;
+      clearTimeout(sayTimer);
+      sayTimer = i + 1 < parts.length
+        ? setTimeout(() => turnPage(i + 1), length * share)
+        : setTimeout(finish, length * Math.max(0, 1 - spoken + share) + 3000); // bitiş haberi gelmezse
+    };
+    turnPage(0);
+  }).catch(() => { if (alive()) sayOnDevice(parts, onEnd); });
+}
+function sayOnDevice(parts, onEnd) {
   const id = sayId;
   const synth = window.speechSynthesis;
   setMode('talk');
@@ -150,9 +197,9 @@ function say(text, parts = [text], onEnd = null) {
     const rest = () => { if (!done) { done = true; next(i + 1); } };
     // Ses motoru bitiş haber vermezse de ağız kapansın.
     const guess = 900 + part.length * 75;
-    const voice = sound ? turkishVoice() : null;
-    voicing = voice !== null;
-    if (sound && voice === null) showSound('missing');
+    const device = sound ? turkishVoice() : null;
+    voicing = device !== null;
+    if (sound && device === null) showSound('missing');
     if (!voicing) {
       sayTimer = setTimeout(rest, guess);
       return;
@@ -166,9 +213,9 @@ function say(text, parts = [text], onEnd = null) {
       sayTimer = setTimeout(rest, guess);
     };
     line = new SpeechSynthesisUtterance(part.replace(/°/g, ' derece').replace(/%(\d+)/g, 'yüzde $1'));
-    if (voice) line.voice = voice;
+    if (device) line.voice = device;
     line.lang = 'tr-TR';
-    line.pitch = CHARACTERS[who].voice.pitch;
+    line.pitch = who === 'ciddi' && device && isNatural(device) ? 1 : CHARACTERS[who].voice.pitch;
     line.rate = CHARACTERS[who].voice.rate;
     line.onstart = () => {
       started = true;
@@ -188,6 +235,7 @@ function hush() {
   sayId += 1;
   voicing = false;
   clearTimeout(sayTimer);
+  ambience.hush();
   // Boşken iptal etmek, Chrome'da hemen ardından gelen sözü düşürebiliyor.
   const synth = window.speechSynthesis;
   if (synth?.speaking || synth?.pending) synth.cancel();
@@ -216,13 +264,16 @@ function playSteps(steps) {
   const run = (i) => {
     if (mine !== request) return;
     if (i === steps.length) { showFace(); return; }
-    const { show, text, ms = STEP_MS } = steps[i];
+    const { show, text, ms = STEP_MS, local } = steps[i];
     let waiting = 2;
     const done = () => { waiting -= 1; if (!waiting) run(i + 1); };
     show();
     clearTimeout(backTimer);
     backTimer = setTimeout(done, ms);
-    say(text, [text], done);
+    say(text, [text], done, { local });
+    // Sıradaki söz hazır beklesin
+    const later = steps[i + 1];
+    if (sound && who === 'ciddi' && later && !later.local) voice.load(later.text, true);
   };
   run(0);
 }
@@ -279,7 +330,7 @@ function showRecipe(r) {
   $('recipe').hidden = false;
   $('recipe').scrollTop = 0;
   document.body.dataset.view = 'recipe';
-  say(`${r.name} tarifi ekranda. Kapatmak için “kapat” de.`);
+  say(`${r.name} tarifi ekranda. Kapatmak için “kapat” de.`, undefined, null, { keep: false });
 }
 
 /* Takvim ve alışveriş listesi */
@@ -297,7 +348,7 @@ async function showAgenda(day) {
   }
   if (mine !== request) return;
   if (plan.rows.length) playSteps(agendaSteps(plan));
-  else say(plan.parts[0]);
+  else say(plan.parts[0], undefined, null, { local: true });
 }
 function showEvent(row, scene) {
   $('e-when').textContent = row.when;
@@ -319,7 +370,7 @@ function agendaSteps({ rows, parts }) {
     const names = rest.map((r) => `${r.when}: ${r.title}`).join(', ');
     steps.push({ text: `Sonrasında ${names}.`, show: () => showEvent({ ...rest[0], title: `${rest.length} etkinlik daha`, when: 'Sonrası', place: '' }, 'day') });
   }
-  return steps;
+  return steps.map((step) => ({ ...step, local: true })); // Takvim yapay zekâya gönderilmez.
 }
 async function changeList(intent) {
   showFace();
@@ -327,7 +378,7 @@ async function changeList(intent) {
   setMode('think');
   try {
     const { text } = await shopping(intent);
-    if (mine === request) say(text);
+    if (mine === request) say(text, undefined, null, { keep: false });
   } catch (e) {
     if (mine === request) say(linkError(e));
   }
@@ -349,7 +400,7 @@ async function talk(text, wantsRecipe) {
       return;
     }
     const answer = await chat.ask(text, `Şu an ${dateFmt.format(new Date())}, saat ${timeFmt.format(new Date())}.`);
-    if (mine === request) say(answer, sentences(answer));
+    if (mine === request) say(answer, sentences(answer), null, { keep: false });
   } catch (e) {
     if (mine === request) say(chatError(e));
   }
@@ -395,7 +446,8 @@ async function handle(raw) {
     'recipe-unknown': `Bu tarif henüz yok. Bildiklerim: ${RECIPES.map((r) => r.name).join(', ')}.`,
     'device-unclear': UNCLEAR[intent.reason],
   };
-  say(answers[intent.type] || `“${text}” isteğini anlamadım.`);
+  const answer = answers[intent.type];
+  say(answer || `“${text}” isteğini anlamadım.`, undefined, null, { local: !answer || intent.type === 'time' });
 }
 
 /* Ses girişi */
@@ -456,7 +508,7 @@ $('sound').addEventListener('click', () => {
     showSound();
     return;
   }
-  showSound(turkishVoice() === null ? 'missing' : '');
+  showSound(turkishVoice() === null && !voice.maybe() ? 'missing' : '');
   say(trouble ? TROUBLE[trouble][1] : CHARACTERS[who].test);
 });
 $('controls').addEventListener('submit', (e) => {
@@ -504,8 +556,8 @@ document.addEventListener('visibilitychange', () => {
 
 // Chrome ses listesini ilk istekten sonra yükler.
 window.speechSynthesis?.getVoices();
-window.speechSynthesis?.addEventListener?.('voiceschanged', () => showSound(turkishVoice() === null ? 'missing' : ''));
-setTimeout(() => { if (turkishVoice() === null) showSound('missing'); }, 1500);
+window.speechSynthesis?.addEventListener?.('voiceschanged', () => showSound(turkishVoice() === null && !voice.maybe() ? 'missing' : ''));
+setTimeout(() => { if (turkishVoice() === null && !voice.maybe()) showSound('missing'); }, 1500);
 tick();
 setInterval(tick, 1000);
 watchNext((text) => { $('next').textContent = text; });

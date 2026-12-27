@@ -32,4 +32,4 @@ export async function currentPlace() {
     return { place: savedCity(), missed: true };
   }
 }
-export const MISSED = 'Konumunu alamadım, onun yerine: ';
+export const MISSED = 'Konumunu alamadım, kayıtlı şehrine baktım. ';

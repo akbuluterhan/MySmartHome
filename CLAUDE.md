@@ -19,7 +19,7 @@
 - Aynada zemin tam siyah kalmalı; yarı geçirgen aynada siyah görünmez.
 - Varsayılan görünüş yüzü olmayan, ışık tellerinden bir küredir (ara sıra ezilip sünür); tavrı ciddidir; hayvanlar (köpek, kedi, panda, ejderha) yalnızca çocuklar isteyince gelir. Çocuk adları yalnızca cihazda saklanır.
 - Çocuk modunda (hayvanlar) yapay zekâ çağrılmaz; `play.js` içeriği kullanılır. Google, Gemini API için 18 yaş şartı koyuyor.
-- Takvim içeriği yapay zekâya gönderilmez; hazırlık önerileri kurallıdır.
+- Takvim içeriği yapay zekâya gönderilmez, seslendirme için bile; hazırlık önerileri kurallıdır.
 - Arayüz metinleri Türkçe.
 - Sayfa iOS 16 Safari'de çalışmalı; hedef ekran 375x812 pt.
 
@@ -47,6 +47,7 @@ Derleme adımı ve bağımlılık yok; `docs/` düz HTML/CSS/JS (GitHub Pages bu
 - `docs/js/characters.js`: kimlikler ve “köpek ol”, “ciddi ol” gibi sözler
 - `docs/js/chat.js`: sohbet ve tarif üretme; canlı sayfada köprü, claude.ai deneme sayfasında `window.claude` yanıtlar
 - `docs/js/bridge.js`: köprüyle konuşma; `kopru/Kod.gs`: köprünün kendisi (Google Apps Script)
+- `docs/js/voice.js`: Gemini'nin doğal sesi (köprünün `speak` işlemi); sınır dolunca cihazın sesi. Takvim ve çocuk modu her zaman cihazın sesiyle
 - `docs/js/agenda.js`: takvim özeti, hazırlık önerileri, alışveriş listesi
 - `docs/js/place.js`: cihazın konumu (yaklaşık 1 km'ye yuvarlanır) veya seçilen şehir
 - `docs/js/play.js`: çocuk modunun bilmece, fıkra, masal ve sayı oyunu

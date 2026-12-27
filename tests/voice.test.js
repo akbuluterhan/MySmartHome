@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createVoice, samples } from '../docs/js/voice.js';
+import { weatherReply } from '../docs/js/shared.js';
+
+function setup(reply) {
+  const saved = new Map();
+  const sent = [];
+  let time = 0;
+  const voice = createVoice({
+    connected: () => true,
+    now: () => time,
+    store: { get: async (k) => saved.get(k) || null, put: async (k, v) => { saved.set(k, v); } },
+    call: async (action, { text }) => { sent.push(text); return reply(text); },
+  });
+  return { voice, sent, later: (ms) => { time += ms; } };
+}
+const clip = { audio: 'AAAA', rate: 24000 };
+
+test('sabit söz bir kez istenir, sohbet yanıtı saklanmaz', async () => {
+  const { voice, sent } = setup(() => clip);
+  await Promise.all([voice.load('a', true), voice.load('a', true)]);
+  assert.deepEqual(await voice.load('a', true), clip);
+  assert.equal(sent.length, 1);
+  await voice.load('b');
+  await voice.load('b');
+  assert.equal(sent.length, 3);
+});
+
+test('sınır dolunca ara verir, eski köprüde bir daha denemez', async () => {
+  const fail = (code) => () => { throw Object.assign(new Error(code), { code }); };
+  const full = setup(fail('rate_limited'));
+  assert.equal(await full.voice.load('a'), null);
+  await full.voice.load('b');
+  assert.equal(full.sent.length, 1);
+  full.later(16 * 60 * 1000);
+  await full.voice.load('c');
+  assert.equal(full.sent.length, 2);
+  const old = setup(fail('unknown_action'));
+  await old.voice.load('a');
+  assert.equal(old.voice.maybe(), false);
+});
+
+test('ham ses sayılara çevrilir', () => {
+  const out = samples(Buffer.from([0, 0, 0, 0x40, 0, 0x80]).toString('base64'));
+  assert.deepEqual([...out], [0, 0.5, -1]);
+});
+
+test('hava cevabı günlük dille', () => {
+  const w = { temp: 11, feels: 7, text: 'Yağmurlu', kind: 'rain', days: [{ rain: 85 }, { max: 9, text: 'Kapalı' }] };
+  assert.equal(weatherReply({ name: 'İstanbul' }, w, 0), 'Şu an İstanbul 11 derece, yağmur yağıyor. Hissedilen 7.');
+  assert.equal(weatherReply({ name: 'Bulunduğun yer' }, w, 1), 'Yarın burası en fazla 9 derece, hava kapalı olacak.');
+});

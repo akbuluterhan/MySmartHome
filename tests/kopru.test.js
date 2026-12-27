@@ -61,3 +61,16 @@ test('günlük soru sınırı', () => {
   assert.equal(b.ask({ action: 'chat', key: 'x', messages: [] }).error, 'rate_limited');
   assert.equal(b.sent.length, 0);
 });
+
+test('ses: tek istekte ham ses döner, dolu modelde sıradakine geçer', () => {
+  const pcm = { candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: 'AAAA' } }] } }] };
+  const b = load({ PAROLA: 'x', GEMINI_KEY: 'k' }, (url) => (url.includes('3.8-flash-tts') ? [429, {}] : [200, pcm]));
+  const { audio, rate } = b.ask({ action: 'speak', key: 'x', text: 'Merhaba' });
+  assert.deepEqual([audio, rate, b.sent.length], ['AAAA', 24000, 2]);
+  const body = JSON.parse(b.sent[1].opts.payload);
+  assert.deepEqual(body.generationConfig.responseModalities, ['AUDIO']);
+  assert.match(body.contents[0].parts[0].text, /Merhaba$/);
+  const full = load({ PAROLA: 'x', GEMINI_KEY: 'k' }, () => [429, {}]);
+  assert.equal(full.ask({ action: 'speak', key: 'x', text: 'a' }).error, 'rate_limited');
+  assert.equal(full.sent.length, 3);
+});

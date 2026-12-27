@@ -30,9 +30,27 @@ export const UNCLEAR = {
 };
 
 export const rainText = (rain) => (rain == null ? '' : `, yağış ihtimali %${rain}`);
+// Hava, günlük dille: [şu an, yarın]
+const SKY = {
+  Açık: ['hava açık', 'hava açık olacak'],
+  'Az bulutlu': ['hava az bulutlu', 'az bulutlu olacak'],
+  'Parçalı bulutlu': ['hava parçalı bulutlu', 'parçalı bulutlu olacak'],
+  Kapalı: ['hava kapalı', 'hava kapalı olacak'],
+  Sisli: ['sis var', 'sis bekleniyor'],
+  Çiseleme: ['hafif hafif çiseliyor', 'hafif yağmur bekleniyor'],
+  Yağmurlu: ['yağmur yağıyor', 'yağmur bekleniyor'],
+  Sağanak: ['sağanak yağmur var', 'sağanak yağmur bekleniyor'],
+  Karlı: ['kar yağıyor', 'kar bekleniyor'],
+  'Kar sağanağı': ['yoğun kar yağıyor', 'yoğun kar bekleniyor'],
+  Fırtınalı: ['fırtına var', 'fırtına bekleniyor'],
+};
 export function weatherReply(where, w, day) {
   const d = w.days[day];
-  return day === 1
-    ? `${where.name}, yarın: ${d.text.toLocaleLowerCase('tr')}, en yüksek ${d.max}°${rainText(d.rain)}.`
-    : `${where.name}: ${w.temp}°, ${w.text.toLocaleLowerCase('tr')}${rainText(d.rain)}.`;
+  const place = where.name === 'Bulunduğun yer' ? 'burası' : where.name;
+  const sky = (text) => SKY[text]?.[day] || text.toLocaleLowerCase('tr');
+  if (day === 1) return `Yarın ${place} en fazla ${d.max} derece, ${sky(d.text)}.`;
+  const feels = Math.abs(w.feels - w.temp) >= 3 ? ` Hissedilen ${w.feels}.` : '';
+  const wet = ['rain', 'snow', 'storm'].includes(w.kind);
+  const rain = !wet && d.rain >= 30 ? ` Bugün yağış ihtimali yüzde ${d.rain}.` : '';
+  return `Şu an ${place} ${w.temp} derece, ${sky(w.text)}.${feels}${rain}`;
 }
