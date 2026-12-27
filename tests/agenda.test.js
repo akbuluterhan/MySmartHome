@@ -67,3 +67,14 @@ test('çocuk modu: bilmece, sayı oyunu, bilinmeyen soru', () => {
   assert.match(play.handle('kuantum nedir').text, /büyüğümüze/);
   assert.equal(play.handle('masal anlat').parts.length, 4);
 });
+
+test('çıkarken yalnızca bugünün eşyaları hatırlatılır', async () => {
+  const { toCarry } = await import('../docs/js/agenda.js');
+  const now = new Date('2026-03-10T06:00:00Z');
+  const events = [
+    { title: 'Matematik sınavı', start: '2026-03-10T07:00:00Z', allDay: false },
+    { title: 'Kargo', start: '2026-03-10', allDay: true },
+    { title: 'Diş hekimi', start: '2026-03-11T07:00:00Z', allDay: false },
+  ];
+  assert.deepEqual(toCarry(events, now), [{ item: 'Kalem, silgi', why: 'Matematik sınavı' }]);
+});

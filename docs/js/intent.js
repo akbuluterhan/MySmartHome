@@ -42,7 +42,11 @@ function parseDevice(words, devices) {
   const plug = words.some((w) => PLUG.test(w));
   const rooms = Object.keys(ROOMS).filter((r) => words.some((w) => ROOMS[r].test(w)));
 
-  if (!light && !plug && !rooms.length) return null;
+  if (!light && !plug && !rooms.length) {
+    // "hepsini kapat": kapıdan çıkarken evin tamamı
+    return off && !on && !negated && /\b(hepsini|her seyi)\b/.test(words.join(' ')) && words.length <= 4
+      ? { type: 'device', ids: devices.map((d) => d.id), on: false } : null;
+  }
   if (negated) return { type: 'device-unclear', reason: 'negated' };
   if (!on && !off) return light || plug ? { type: 'device-unclear', reason: 'no-action' } : null;
   if (on && off) return { type: 'device-unclear', reason: 'both' };
@@ -91,6 +95,8 @@ export function parseIntent(text, devices) {
   const words = q.split(' ');
 
   if (/^(kapat|geri|geri don|ana ekran|ana sayfa|tamam)$/.test(q)) return { type: 'home' };
+
+  if (/^(papatya |mincu )?((ben|biz|artik|simdi|evden|disari) )*(cikiyorum|cikiyoruz|ciktim|ciktik)( artik| simdi)?$/.test(q)) return { type: 'leaving' };
 
   const planned = parseShopping(text, words) || parseCalendar(q, words);
   if (planned) return planned;

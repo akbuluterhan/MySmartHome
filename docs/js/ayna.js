@@ -336,19 +336,55 @@ async function showWeather(where, day) {
     return;
   }
   if (mine !== request) return;
-  const d = w.days[day];
-  const kind = day ? d.kind : w.kind;
-  $('w-temp').textContent = `${day ? d.max : w.temp}°`;
-  $('w-text').textContent = `${where.name}${day ? ', yarın' : ''}`;
-  $('w-days').replaceChildren(...w.days.slice(0, 4).map((x, i) => el('li', `${dayName(x.date, i)}  ${x.min}° / ${x.max}°`)));
-  $('weather').hidden = false;
-  document.body.dataset.view = 'weather';
+  fillWeather(where, w, day);
+  const kind = day ? w.days[day].kind : w.kind;
   const advice = adviceSteps(weatherAdvice(w, day));
   playSteps([{
     text: (missed ? MISSED : '') + weatherReply(where, w, day),
     ms: advice.length ? STEP_MS : WEATHER_MS,
     show: () => showScene(!day && w.night && kind === 'clear' ? 'night' : kind),
   }, ...advice]);
+}
+function fillWeather(where, w, day) {
+  const d = w.days[day];
+  $('w-temp').textContent = `${day ? d.max : w.temp}°`;
+  $('w-text').textContent = `${where.name}${day ? ', yarın' : ''}`;
+  $('w-days').replaceChildren(...w.days.slice(0, 4).map((x, i) => el('li', `${dayName(x.date, i)}  ${x.min}° / ${x.max}°`)));
+  $('event').hidden = true;
+  $('weather').hidden = false;
+  document.body.dataset.view = 'weather';
+}
+
+/* Evden çıkarken: açık kalanlar, hava ve bugünün etkinlikleri, kısa kısa */
+const LEAVE_MS = 4000;
+async function leave() {
+  showFace();
+  hush();
+  const mine = request;
+  setMode('think');
+  $('say').textContent = 'Çıkmadan bir bakayım…';
+  const [sky, plan] = await Promise.all([
+    currentPlace().then(async ({ place }) => ({ place, w: await fetchWeather(place) })).catch(() => null),
+    connected() ? agenda(0).catch(() => null) : null,
+  ]);
+  if (mine !== request) return;
+  const on = listDevices().filter((d) => d.on).map((d) => d.name);
+  const house = () => {
+    $('weather').hidden = true;
+    $('event').hidden = true;
+    document.body.dataset.view = 'event';
+    face.showProp('house');
+  };
+  const steps = on.length ? [{ text: `${on.join(', ')} açık kaldı. Kapatmamı istersen “hepsini kapat” de.`, show: house }] : [];
+  if (sky) {
+    const { place, w } = sky;
+    steps.push({ text: weatherReply(place, w, 0), show: () => { fillWeather(place, w, 0); showScene(w.night && w.kind === 'clear' ? 'night' : w.kind); } },
+      ...adviceSteps(weatherAdvice(w, 0)));
+  }
+  if (plan?.rows.length) steps.push(...agendaSteps(plan));
+  if (!on.length) steps.push({ text: 'Işıklar ve prizler kapalı.', show: house });
+  steps.at(-1).text += ' İyi günler!';
+  playSteps(steps.map((step) => ({ ...step, ms: LEAVE_MS })));
 }
 
 function showRecipe(r) {
@@ -387,6 +423,7 @@ function showEvent(row, scene) {
   $('e-when').textContent = row.when;
   $('e-title').textContent = row.title;
   $('e-place').textContent = row.place;
+  $('weather').hidden = true;
   $('event').hidden = false;
   document.body.dataset.view = 'event';
   face.showProp(scene, row.opts);
@@ -450,6 +487,7 @@ async function handle(raw) {
   if (changeCharacter(text)) return;
   const intent = parseIntent(text, listDevices());
   if (intent.type === 'shopping') { changeList(intent); return; }
+  if (intent.type === 'leaving') { leave(); return; }
   if (intent.type === 'calendar') { showAgenda(intent.day); return; }
   if (who !== 'ciddi' && (intent.type === 'unknown' || isChat(text, intent))) {
     showFace();
