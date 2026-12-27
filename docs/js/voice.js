@@ -3,7 +3,7 @@
 const STORE = 'mincu-ses-1';
 const KEEP = 80;
 const REST_MS = { rate_limited: 15 * 60 * 1000, unknown_action: Infinity, no_gemini_key: Infinity, bad_key: Infinity };
-const patience = (text) => Math.min(25000, 9000 + text.length * 20);
+const patience = (text) => Math.min(25000, 14000 + text.length * 20);
 
 // Köprüden gelen 16 bit ham sesi çalınacak sayılara çevirir.
 export function samples(base64) {
@@ -48,7 +48,7 @@ function deviceStore() {
   };
 }
 
-export function createVoice({ call, connected, store = deviceStore(), now = Date.now }) {
+export function createVoice({ call, connected, store = deviceStore(), now = Date.now, wait = patience }) {
   let restUntil = 0;
   let problem = ''; // son denemenin hatası
   const pending = new Map(); // Önceden istenen söz ikinci kez istenmesin.
@@ -57,16 +57,25 @@ export function createVoice({ call, connected, store = deviceStore(), now = Date
     const saved = await store.get(text).catch(() => null);
     if (saved) return saved;
     if (now() < restUntil) return null;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), patience(text));
+    let timer;
+    let late = false;
+    // Geç gelen ses atılmaz: sabit sözse saklanır, sonraki söz yine doğal sesle denenir.
+    const answer = call('speak', { text });
+    answer.then(({ audio, rate }) => {
+      if (!late || !audio) return;
+      restUntil = 0;
+      if (keep) store.put(text, { audio, rate }).catch(() => {});
+    }).catch(() => {});
     try {
-      const { audio, rate } = await call('speak', { text }, ctrl.signal);
+      const { audio, rate } = await Promise.race([answer, new Promise((_, fail) => {
+        timer = setTimeout(() => { late = true; fail(Object.assign(new Error('geç kaldı'), { code: 'timeout' })); }, wait(text));
+      })]);
       if (!audio) { problem = 'empty'; return null; }
       problem = '';
       if (keep) store.put(text, { audio, rate }).catch(() => {});
       return { audio, rate };
     } catch (e) {
-      problem = e?.code || (ctrl.signal.aborted ? 'timeout' : 'failed');
+      problem = e?.code || 'failed';
       restUntil = now() + (REST_MS[e?.code] ?? 60 * 1000);
       return null;
     } finally {

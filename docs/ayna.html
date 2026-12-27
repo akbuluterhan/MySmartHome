@@ -20,7 +20,6 @@
   <section id="weather" class="weather" hidden aria-label="Hava durumu">
     <p id="w-temp" class="temp"></p>
     <p id="w-text"></p>
-    <ul id="w-days"></ul>
   </section>
 
   <section id="event" class="weather event" hidden aria-label="Takvim">
@@ -31,7 +30,10 @@
 
   <section id="recipe" class="recipe" hidden aria-label="Tarif"></section>
 
-  <p id="say" class="say" role="status"></p>
+  <div class="foot">
+    <ul id="w-days"></ul>
+    <p id="say" class="say" role="status"></p>
+  </div>
 
   <!-- Aynada fare olmayacağı için birkaç saniye dokunulmayınca gizlenir. -->
   <form id="controls" autocomplete="off">

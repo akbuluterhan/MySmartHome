@@ -102,6 +102,7 @@ function changeCharacter(text) {
 
 /* Konuşma: cihazda Türkçe ses varsa sesli, yoksa yalnızca ağız ve yazı. */
 let sound = true;
+let source = ''; // son sözü kim söyledi: düğmede yazar
 let trouble = ''; // '' | 'missing' | 'blocked': ses açıkken neden duyulmuyor
 let line; // Chrome konuşma bitmeden nesneyi silmesin diye burada tutulur.
 const TROUBLE = {
@@ -120,7 +121,7 @@ function turkishVoice() {
 function showSound(problem = trouble) {
   trouble = problem;
   $('sound').setAttribute('aria-pressed', sound && !trouble);
-  $('sound').textContent = !sound ? 'Ses kapalı' : trouble ? TROUBLE[trouble][0] : 'Ses açık';
+  $('sound').textContent = !sound ? 'Ses kapalı' : trouble ? TROUBLE[trouble][0] : source ? `Ses: ${source}` : 'Ses açık';
 }
 // iPhone ilk sözü yalnızca dokunuş sırasında başlatır: sessiz bir sözle izni baştan al.
 if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)) {
@@ -144,6 +145,10 @@ const WHY = {
   failed: 'Gemini’nin sesine ulaşamadım.',
   blocked: 'Ses geldi ama telefon çalmaya izin vermedi.',
 };
+const BRIEF = {
+  not_connected: 'Google bağlı değil', bad_key: 'parola yanlış', unknown_action: 'köprü eski', no_gemini_key: 'anahtar yok',
+  rate_limited: 'sınır doldu', timeout: 'Gemini gecikti', empty: 'Gemini susuyor', failed: 'Gemini’ye ulaşılamadı', blocked: 'telefon izin vermedi',
+};
 function testVoice() {
   say(CHARACTERS[who].test, undefined, () => {
     if (who !== 'ciddi') return;
@@ -161,7 +166,8 @@ function say(text, parts = [text], onEnd = null, { local = false, keep = true } 
   hush();
   const id = sayId;
   const alive = () => id === sayId;
-  if (!sound || local || who !== 'ciddi' || !voice.maybe()) { sayOnDevice(parts, onEnd); return; }
+  if (!sound || local || who !== 'ciddi') { sayOnDevice(parts, onEnd); return; }
+  if (!voice.maybe()) { sayOnDevice(parts, onEnd, BRIEF[voice.why()] || BRIEF.failed); return; }
   const whole = parts.join(' ');
   setMode('think');
   $('say').textContent = parts[0];
@@ -177,10 +183,12 @@ function say(text, parts = [text], onEnd = null, { local = false, keep = true } 
     if (!alive()) return;
     const data = clip && samples(clip.audio);
     if (!data?.length || !(await ambience.speak(clip, data, finish, alive))) {
-      if (alive()) { voiceNote = clip ? WHY.blocked : WHY[voice.why()] || WHY.failed; sayOnDevice(parts, onEnd); }
+      const cause = clip ? 'blocked' : voice.why();
+      if (alive()) { voiceNote = WHY[cause] || WHY.failed; sayOnDevice(parts, onEnd, BRIEF[cause] || BRIEF.failed); }
       return;
     }
     voiceNote = '';
+    source = 'Gemini';
     voicing = true;
     showSound('');
     setMode('talk');
@@ -198,9 +206,10 @@ function say(text, parts = [text], onEnd = null, { local = false, keep = true } 
         : setTimeout(finish, length * Math.max(0, 1 - spoken + share) + 3000); // bitiş haberi gelmezse
     };
     turnPage(0);
-  }).catch(() => { if (alive()) sayOnDevice(parts, onEnd); });
+  }).catch(() => { if (alive()) sayOnDevice(parts, onEnd, BRIEF.failed); });
 }
-function sayOnDevice(parts, onEnd) {
+// why: Gemini yerine neden cihazın sesi; bilerek cihazla söylenen sözlerde boş.
+function sayOnDevice(parts, onEnd, why = '') {
   const id = sayId;
   const synth = window.speechSynthesis;
   setMode('talk');
@@ -243,6 +252,7 @@ function sayOnDevice(parts, onEnd) {
     line.onstart = () => {
       started = true;
       if (id !== sayId) return;
+      source = `cihaz${why ? ` (${why})` : ''}`;
       showSound('');
       clearTimeout(sayTimer);
       sayTimer = setTimeout(rest, guess * 2 + 2000);
@@ -559,6 +569,7 @@ $('demo').addEventListener('change', (e) => {
     playSteps(agendaSteps(summary([{ title: value.slice(6), start, allDay: false }], [])));
     return;
   }
+  $('w-days').replaceChildren();
   document.body.dataset.view = 'weather';
   const [kind, extra] = value.split('+');
   const example = { kind, feels: 18, ahead: { uv: extra === 'uv' ? 9 : 0, wind: extra === 'wind' ? 60 : 0 }, days: [{}] };

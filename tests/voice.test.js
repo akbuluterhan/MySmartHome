@@ -58,3 +58,21 @@ test('ham ses, dosya olarak da doğru başlıkla verilir', () => {
   assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 16), 'RIFFWAVEfmt ');
   assert.deepEqual([b.readUInt32LE(4), b.readUInt32LE(24), b.readUInt32LE(40), b.length], [40, 24000, 4, 48]);
 });
+
+test('geç gelen ses atılmaz: sonraki sefer hazırdır', async () => {
+  const saved = new Map();
+  let finish;
+  let sent = 0;
+  const voice = createVoice({
+    connected: () => true,
+    wait: () => 5,
+    store: { get: async (k) => saved.get(k) || null, put: async (k, v) => { saved.set(k, v); } },
+    call: () => { sent += 1; return new Promise((r) => { finish = r; }); },
+  });
+  assert.equal(await voice.load('a', true), null);
+  assert.equal(voice.why(), 'timeout');
+  finish(clip);
+  await new Promise((r) => { setTimeout(r, 5); });
+  assert.deepEqual(await voice.load('a', true), clip);
+  assert.equal(sent, 1);
+});
