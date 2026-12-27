@@ -1,17 +1,18 @@
 import { RECIPES } from './recipes.js';
 import { listDevices, setDevice } from './devices.js';
 import { fetchWeather } from './weather.js';
+import { weatherAdvice } from './advice.js';
 import { parseIntent, isChat, understanding } from './intent.js';
 import { createSpeech } from './speech.js';
 import { afterWakeWord, WAKE_NAME } from './wake.js';
 import { currentPlace, MISSED } from './place.js';
 import { gemini } from './bridge.js';
-import { agenda, shopping, watchNext, linkError } from './agenda.js';
+import { agenda, summary, shopping, watchNext, linkError } from './agenda.js';
 import { createPlay } from './play.js';
 import { TZ, UNCLEAR, weatherReply, savedNames, read, write, KIDS_KEY, ANIMAL_KEY } from './shared.js';
 import { CHARACTERS, ANIMALS, parseCharacter } from './characters.js';
 import { createChat, chatError, sentences } from './chat.js';
-import { createAmbience } from './ambience.js';
+import { createAmbience, SOUND_KINDS } from './ambience.js';
 import { createFace } from './face/face.js';
 
 const $ = (id) => document.getElementById(id);
@@ -22,7 +23,8 @@ const el = (tag, textContent, ...children) => {
   return node;
 };
 const WEATHER_MS = 16000;
-const AGENDA_MS = 60000;
+const STEP_MS = 8500; // bir öneri ya da etkinlik sahnesi en az bu kadar kalır
+const EVENTS_SHOWN = 3;
 const QUIET_MS = 6000;
 const KIDS_MS = 5 * 60 * 1000; // Bu kadar sessizlikten sonra ciddi yüze döner.
 
@@ -127,7 +129,7 @@ if (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform
 let sayId = 0;
 let sayTimer;
 let voicing = false; // Kendi sesini "Minçu" sanıp uyanmasın.
-function say(text, parts = [text]) {
+function say(text, parts = [text], onEnd = null) {
   hush();
   const id = sayId;
   const synth = window.speechSynthesis;
@@ -139,6 +141,7 @@ function say(text, parts = [text]) {
       voicing = false;
       setMode('idle');
       sayTimer = setTimeout(() => { if (id === sayId) $('say').textContent = ''; }, 7000);
+      onEnd?.();
       return;
     }
     const part = parts[i];
@@ -197,6 +200,7 @@ function showFace() {
   clearTimeout(backTimer);
   $('weather').hidden = true;
   $('recipe').hidden = true;
+  $('event').hidden = true;
   document.body.dataset.view = 'face';
   face.showFace();
   ambience.stop();
@@ -205,6 +209,31 @@ function showScene(kind) {
   face.showWeather(kind);
   ambience.play(kind);
 }
+
+// Sahneleri sırayla oynatır: söz bitmeden ve süre dolmadan sonrakine geçmez. steps: { show, text, ms }
+function playSteps(steps) {
+  const mine = request;
+  const run = (i) => {
+    if (mine !== request) return;
+    if (i === steps.length) { showFace(); return; }
+    const { show, text, ms = STEP_MS } = steps[i];
+    let waiting = 2;
+    const done = () => { waiting -= 1; if (!waiting) run(i + 1); };
+    show();
+    clearTimeout(backTimer);
+    backTimer = setTimeout(done, ms);
+    say(text, [text], done);
+  };
+  run(0);
+}
+// Araya söz girerse sıra durur; ekrandaki sahne bir süre sonra kapanır.
+function interrupt() {
+  request += 1;
+  if (!['weather', 'event'].includes(document.body.dataset.view)) return;
+  clearTimeout(backTimer);
+  backTimer = setTimeout(showFace, WEATHER_MS);
+}
+const adviceSteps = (list) => list.map(({ scene, over, text }) => ({ text, show: () => face.showAdvice(scene, over) }));
 
 const dayName = (date, i) => ['Bugün', 'Yarın'][i] || dayFmt.format(new Date(`${date}T12:00:00Z`));
 async function showWeather(where, day) {
@@ -230,9 +259,12 @@ async function showWeather(where, day) {
   $('w-days').replaceChildren(...w.days.slice(0, 4).map((x, i) => el('li', `${dayName(x.date, i)}  ${x.min}° / ${x.max}°`)));
   $('weather').hidden = false;
   document.body.dataset.view = 'weather';
-  showScene(!day && w.night && kind === 'clear' ? 'night' : kind);
-  say((missed ? MISSED : '') + weatherReply(where, w, day));
-  backTimer = setTimeout(showFace, WEATHER_MS);
+  const advice = adviceSteps(weatherAdvice(w, day));
+  playSteps([{
+    text: (missed ? MISSED : '') + weatherReply(where, w, day),
+    ms: advice.length ? STEP_MS : WEATHER_MS,
+    show: () => showScene(!day && w.night && kind === 'clear' ? 'night' : kind),
+  }, ...advice]);
 }
 
 function showRecipe(r) {
@@ -264,18 +296,30 @@ async function showAgenda(day) {
     return;
   }
   if (mine !== request) return;
-  if (plan.rows.length) {
-    $('recipe').replaceChildren(el('h1', 'Takvim'), ...plan.rows.flatMap((r) => [
-      el('h2', r.when),
-      el('p', [r.title, r.place].filter(Boolean).join(', ')),
-      ...r.tips.map((tip) => { const p = el('p', tip); p.className = 'tip'; return p; }),
-    ]));
-    $('recipe').hidden = false;
-    $('recipe').scrollTop = 0;
-    document.body.dataset.view = 'recipe';
-    backTimer = setTimeout(showFace, AGENDA_MS); // Evdekilerin planı ekranda asılı kalmasın.
+  if (plan.rows.length) playSteps(agendaSteps(plan));
+  else say(plan.parts[0]);
+}
+function showEvent(row, scene) {
+  $('e-when').textContent = row.when;
+  $('e-title').textContent = row.title;
+  $('e-place').textContent = row.place;
+  $('event').hidden = false;
+  document.body.dataset.view = 'event';
+  face.showProp(scene, row.opts);
+  if (SOUND_KINDS.includes(scene)) ambience.play(scene);
+  else ambience.stop();
+}
+function agendaSteps({ rows, parts }) {
+  const steps = rows.slice(0, EVENTS_SHOWN).flatMap((row, i) => [
+    { text: `${i === 0 && rows.length > 1 ? `${parts[0]} ` : ''}${row.when}: ${row.title}.`, show: () => showEvent(row, row.scene) },
+    ...(row.after ? [{ text: row.tips.join(' '), show: () => showEvent(row, row.after) }] : []),
+  ]);
+  const rest = rows.slice(EVENTS_SHOWN);
+  if (rest.length) {
+    const names = rest.map((r) => `${r.when}: ${r.title}`).join(', ');
+    steps.push({ text: `Sonrasında ${names}.`, show: () => showEvent({ ...rest[0], title: `${rest.length} etkinlik daha`, when: 'Sonrası', place: '' }, 'day') });
   }
-  say(plan.parts.join(' '), plan.parts);
+  return steps;
 }
 async function changeList(intent) {
   showFace();
@@ -317,6 +361,7 @@ const matchName = (text) => afterWakeWord(text, learned, (command) => rank(comma
 async function handle(raw) {
   const after = matchName(raw);
   const text = after ?? raw;
+  interrupt();
   stayAwhile();
   if (changeCharacter(text)) return;
   const intent = parseIntent(text, listDevices());
@@ -371,7 +416,7 @@ const speech = createSpeech({
     const on = state === 'listening';
     $('mic').setAttribute('aria-pressed', on);
     if (on) {
-      request += 1; // Bekleyen cevap, yeni söze karışmasın.
+      interrupt(); // Bekleyen cevap, yeni söze karışmasın.
       chat.stop();
       hush();
       setMode('listen');
@@ -402,6 +447,7 @@ $('wake').addEventListener('click', () => {
 });
 $('sound').addEventListener('click', () => {
   sound = !sound;
+  interrupt();
   ambience.setEnabled(sound);
   hush();
   if (!sound) {
@@ -432,11 +478,18 @@ $('demo').addEventListener('change', (e) => {
   e.target.value = '';
   e.target.blur();
   showFace();
-  showScene(value);
-  $('say').textContent = `Örnek: ${label}`;
-  hush();
-  setMode('idle');
-  backTimer = setTimeout(() => { $('say').textContent = ''; showFace(); }, WEATHER_MS);
+  if (value.startsWith('event:')) { // örnek etkinlik, yarına
+    const start = new Date(Date.now() + 864e5).toISOString();
+    playSteps(agendaSteps(summary([{ title: value.slice(6), start, allDay: false }], [])));
+    return;
+  }
+  document.body.dataset.view = 'weather';
+  const [kind, extra] = value.split('+');
+  const example = { kind, feels: 18, ahead: { uv: extra === 'uv' ? 9 : 0, wind: extra === 'wind' ? 60 : 0 }, days: [{}] };
+  if (extra === 'cold') example.feels = 0;
+  if (extra === 'hot') example.feels = 38;
+  const advice = adviceSteps(weatherAdvice(example));
+  playSteps([{ text: `Örnek: ${label}.`, ms: advice.length ? 5500 : WEATHER_MS, show: () => showScene(kind) }, ...advice]);
 });
 
 /* Ekran açık kalsın */

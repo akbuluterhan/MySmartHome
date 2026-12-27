@@ -2,6 +2,7 @@ import { CITIES } from './cities.js';
 import { RECIPES } from './recipes.js';
 import { listDevices, setDevice } from './devices.js';
 import { fetchWeather } from './weather.js';
+import { weatherAdvice } from './advice.js';
 import { parseIntent, understanding } from './intent.js';
 import { createSpeech } from './speech.js';
 import { TZ, CITY_KEY, NAMES_KEY, UNCLEAR, rainText, weatherReply, read, write, savedCity, savedNames } from './shared.js';
@@ -133,7 +134,7 @@ async function showWeather(where, day = 0) {
       el('span', { className: 'rain', textContent: x.rain == null ? '' : `%${x.rain}`, ariaLabel: 'Yağış ihtimali' }),
       el('span', { textContent: `${x.min}° / ${x.max}°` }))),
     el('p', { className: 'meta', style: 'font-size:13px;margin-top:12px', textContent: 'Mavi yüzde: yağış ihtimali. Veri: Open-Meteo.com' }));
-  reply((missed ? MISSED : '') + weatherReply(where, w, day));
+  reply([(missed ? MISSED : '') + weatherReply(where, w, day), ...weatherAdvice(w, day).map((a) => a.text)].join(' '));
 }
 
 /* Takvim ve alışveriş listesi */
