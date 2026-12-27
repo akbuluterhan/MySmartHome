@@ -16,6 +16,26 @@ export function samples(base64) {
   return out;
 }
 
+// WAV geldiyse başlığını ayıklar; ham sesi olduğu gibi bırakır. Açılamayan WAV'da null.
+export function unwrap({ audio, rate }) {
+  if (!audio.startsWith('UklGR')) return { audio, rate };
+  const raw = atob(audio);
+  const num = (at, n) => { let v = 0; for (let i = n - 1; i >= 0; i -= 1) v = v * 256 + raw.charCodeAt(at + i); return v; };
+  let hz = rate;
+  for (let at = 12; at + 8 <= raw.length;) {
+    const name = raw.slice(at, at + 4);
+    const size = num(at + 4, 4);
+    if (name === 'fmt ') {
+      if (num(at + 10, 2) !== 1 || num(at + 22, 2) !== 16) return null; // yalnızca tek kanal, 16 bit
+      hz = num(at + 12, 4);
+    }
+    // Akışla üretilen WAV'da boy yanlış yazılabilir; slice dosyanın sonunda durur.
+    if (name === 'data') return { audio: btoa(raw.slice(at + 8, at + 8 + size)), rate: hz };
+    at += 8 + size + (size % 2);
+  }
+  return null;
+}
+
 // Aynı ses, <audio> ile çalınabilecek dosya olarak.
 export function wav({ audio, rate }) {
   const raw = atob(audio);
@@ -60,7 +80,7 @@ export function createVoice({ call, connected, store = deviceStore(), now = Date
     let timer;
     let late = false;
     // Geç gelen ses atılmaz: sabit sözse saklanır, sonraki söz yine doğal sesle denenir.
-    const answer = call('speak', { text });
+    const answer = call('speak', { text }).then((r) => (r.audio && unwrap(r)) || {});
     answer.then(({ audio, rate }) => {
       if (!late || !audio) return;
       restUntil = 0;

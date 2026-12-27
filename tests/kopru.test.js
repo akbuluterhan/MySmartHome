@@ -74,3 +74,10 @@ test('ses: tek istekte ham ses döner, dolu modelde sıradakine geçer', () => {
   assert.equal(full.ask({ action: 'speak', key: 'x', text: 'a' }).error, 'rate_limited');
   assert.equal(full.sent.length, 3);
 });
+
+test('ses: ilk model WAV verirse ikinci modele hak harcanmaz', () => {
+  const wav = { candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: 'UklGRg==' } }] } }] };
+  const b = load({ PAROLA: 'x', GEMINI_KEY: 'k' }, () => [200, wav]);
+  assert.equal(b.ask({ action: 'speak', key: 'x', text: 'Merhaba' }).audio, 'UklGRg==');
+  assert.equal(b.sent.length, 1);
+});
