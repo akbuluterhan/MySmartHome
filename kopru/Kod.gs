@@ -125,7 +125,11 @@ function seslendir(metin) {
   };
   return sor(SES_MODELLERI, govde, anahtar, (parcalar, model) => {
     const ses = parcalar.map((x) => x.inlineData).filter((x) => x && x.data)[0];
-    if (!ses || !/L16|pcm/i.test(ses.mimeType || '')) return null; // başka biçim: sıradaki modeli dene
+    // Ham ses veya WAV (sayfa ikisini de açar); başka biçimde sıradaki model denenir.
+    if (!ses || !(/L16|pcm|wav/i.test(ses.mimeType || '') || ses.data.indexOf('UklGR') === 0)) {
+      console.warn(model + ' beklenen sesi vermedi: ' + (ses ? ses.mimeType : 'ses yok'));
+      return null;
+    }
     return { audio: ses.data, rate: Number((/rate=(\d+)/.exec(ses.mimeType) || [])[1]) || 24000, model: model };
   });
 }

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Minçu paneli</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="ayna.css">
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body data-mode="idle" class="tablet">
+  <!-- Sol taraf ayna.html ile aynı parçalar: ayna.js ikisini de çalıştırır. -->
+  <main class="mincu">
+    <canvas id="face" role="img" aria-label="Minçu’nun yüzü"></canvas>
+
+    <header>
+      <time id="clock">--:--</time>
+      <p id="date"></p>
+      <p id="next"></p>
+    </header>
+
+    <section id="weather" class="weather" hidden aria-label="Hava durumu">
+      <p id="w-temp" class="temp"></p>
+      <p id="w-text"></p>
+    </section>
+
+    <section id="event" class="weather event" hidden aria-label="Takvim">
+      <p id="e-when"></p>
+      <p id="e-title"></p>
+      <p id="e-place"></p>
+    </section>
+
+    <section id="recipe" class="recipe" hidden aria-label="Tarif"></section>
+
+    <div class="foot">
+      <ul id="w-days"></ul>
+      <p id="say" class="say" role="status"></p>
+    </div>
+
+    <!-- Aynada fare olmayacağı için birkaç saniye dokunulmayınca gizlenir. -->
+    <form id="controls" autocomplete="off">
+      <button id="mic" type="button" aria-pressed="false">Konuş</button>
+      <input id="input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Hava nasıl?" aria-label="İstek yaz">
+      <button id="wake" type="button" aria-pressed="false">“Papatya” kapalı</button>
+      <button id="sound" type="button" aria-pressed="true">Ses açık</button>
+      <label><span class="sr">Minçu’nun yüzü</span>
+        <select id="who">
+          <option value="ciddi">Işık</option>
+          <option value="kopek">Köpek</option>
+          <option value="kedi">Kedi</option>
+          <option value="panda">Panda</option>
+          <option value="ejderha">Ejderha</option>
+        </select>
+      </label>
+      <label class="examples"><span class="sr">Hava ve takvim örnekleri</span>
+        <select id="demo">
+          <option value="">Örnekler</option>
+          <optgroup label="Hava">
+            <option value="clear">Güneş</option>
+            <option value="clear+uv">Yakıcı güneş</option>
+            <option value="clear+hot">Aşırı sıcak</option>
+            <option value="partly">Parçalı bulut</option>
+            <option value="cloud">Bulut</option>
+            <option value="cloud+cold">Soğuk</option>
+            <option value="cloud+wind">Kuvvetli rüzgâr</option>
+            <option value="fog">Sis</option>
+            <option value="rain">Yağmur</option>
+            <option value="snow">Kar</option>
+            <option value="storm">Fırtına</option>
+            <option value="night">Gece</option>
+          </optgroup>
+          <optgroup label="Takvim">
+            <option value="event:Sınav">Sınav</option>
+            <option value="event:Yılbaşı gecesi">Yılbaşı gecesi</option>
+            <option value="event:Doğum günü">Doğum günü</option>
+            <option value="event:Düğün">Düğün</option>
+            <option value="event:Akşam yemeği daveti">Akşam yemeği daveti</option>
+            <option value="event:Doktor randevusu">Doktor randevusu</option>
+            <option value="event:Uçuş">Uçuş</option>
+            <option value="event:Araç muayenesi">Araç muayenesi</option>
+            <option value="event:Toplantı">Toplantı</option>
+            <option value="event:Okul gösterisi">Okul gösterisi</option>
+            <option value="event:Futbol maçı">Futbol maçı</option>
+            <option value="event:Kargo gelecek">Kargo gelecek</option>
+          </optgroup>
+        </select>
+      </label>
+      <a href="index.html">Ayarlar</a>
+    </form>
+  </main>
+
+  <aside class="cards" aria-label="Kontrol paneli">
+    <section class="card" aria-labelledby="t-weather">
+      <div class="top">
+        <h2 id="t-weather">Hava</h2>
+        <label><span class="sr">Şehir</span><select id="p-city"></select></label>
+      </div>
+      <button id="p-weather" type="button" class="now">
+        <span id="p-icon" aria-hidden="true"></span>
+        <span id="p-temp">--°</span>
+        <span id="p-text">Yükleniyor…</span>
+      </button>
+      <ul id="p-days"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="t-home">
+      <div class="top">
+        <h2 id="t-home">Ev <small>deneme, gerçek cihaz bağlı değil</small></h2>
+        <button id="p-off" type="button" class="small">Hepsini kapat</button>
+      </div>
+      <div id="p-devices"></div>
+    </section>
+
+    <section class="card" aria-labelledby="t-agenda">
+      <div class="top">
+        <h2 id="t-agenda">Takvim</h2>
+        <button id="p-tell" type="button" class="small">Anlat</button>
+      </div>
+      <ul id="p-agenda"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="t-list">
+      <div class="top"><h2 id="t-list">Alışveriş</h2><button id="p-undo" type="button" class="small" hidden>Geri al</button></div>
+      <ul id="p-list"></ul>
+      <p id="p-note" role="status"></p>
+      <form id="p-add" autocomplete="off">
+        <input id="p-item" type="text" autocomplete="off" enterkeyhint="done" placeholder="Süt, ekmek…" aria-label="Listeye ekle">
+        <button type="submit">Ekle</button>
+      </form>
+    </section>
+  </aside>
+  <script type="module" src="js/ayna.js"></script>
+  <script type="module" src="js/panel.js"></script>
+</body>
+</html>

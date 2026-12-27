@@ -25,6 +25,10 @@ export function listDevices() {
   return DEVICES.map((d) => ({ ...d, on: Boolean(state[d.id]) }));
 }
 
+// Sesle ya da dokunarak değişince ekrandaki düğmeler de yenilensin.
+const watchers = new Set();
+export const watchDevices = (fn) => watchers.add(fn);
+
 export async function setDevice(id, on) {
   state[id] = on;
   try {
@@ -32,4 +36,5 @@ export async function setDevice(id, on) {
   } catch {
     // Gizli sekmede saklanamayabilir; ekrandaki durum yine de doğru kalır.
   }
+  watchers.forEach((fn) => fn());
 }

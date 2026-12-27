@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createVoice, samples, wav } from '../docs/js/voice.js';
+import { createVoice, samples, unwrap, wav } from '../docs/js/voice.js';
 import { weatherReply } from '../docs/js/shared.js';
 
 function setup(reply) {
@@ -75,4 +75,11 @@ test('geç gelen ses atılmaz: sonraki sefer hazırdır', async () => {
   await new Promise((r) => { setTimeout(r, 5); });
   assert.deepEqual(await voice.load('a', true), clip);
   assert.equal(sent, 1);
+});
+
+test('WAV gelen ses de açılır', () => {
+  const raw = { audio: Buffer.from([1, 2, 3, 4]).toString('base64'), rate: 16000 };
+  assert.deepEqual(unwrap({ audio: Buffer.from(wav(raw)).toString('base64'), rate: 24000 }), raw);
+  assert.deepEqual(unwrap(raw), raw);
+  assert.equal(unwrap({ audio: Buffer.from('RIFFxxxxWAVE').toString('base64'), rate: 24000 }), null);
 });

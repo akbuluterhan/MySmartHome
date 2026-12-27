@@ -42,6 +42,7 @@ Derleme adımı ve bağımlılık yok; `docs/` düz HTML/CSS/JS (GitHub Pages bu
 - `docs/js/speech.js`: Safari konuşma tanıma (tek komut ve sürekli dinleme); HTTPS ister
 - `docs/js/mictest.js`: mikrofona ses gelip gelmediğini ölçen deneme (kayıt yok)
 - `docs/js/wake.js`: "Minçu" sözünü benzer yazımlardan ve kullanıcının öğrettiği yazımlardan (yalnızca cihazda saklanır) tanır
+- `docs/panel.html`, `docs/js/panel.js`: tablet paneli; solda ayna ekranı (aynı `ayna.js`), sağda hava, cihaz, takvim ve alışveriş kartları
 - `docs/js/ayna.js`: ayna ekranı; `docs/js/face/`: ışık küresi (`being.js`), hayvan yüzleri (`head.js`), sahneler (`scenes.js`), çizim (`face.js`)
 - `docs/js/face/props.js`: şemsiye, kalkan, kâğıt kalem gibi eşya sahneleri (hava önerileri ve takvim); `docs/js/advice.js`: hangi havada hangi öneri
 - `docs/js/characters.js`: kimlikler ve “köpek ol”, “ciddi ol” gibi sözler
