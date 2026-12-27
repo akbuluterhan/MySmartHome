@@ -13,6 +13,10 @@ const COMMAND_MS = 8000; // Uyandıktan sonra komut için bekleme.
 const MAX_MS = 15000; // Tek komutun üst sınırı.
 const RETRY_MS = 300;
 const MAX_RETRY_MS = 30000;
+const START_MS = 5000; // Bu sürede açılmayan mikrofon yeniden denenir.
+const END_MS = 1200; // iPhone bazen kapandığını haber vermez; bu kadar beklenir.
+const RENEW_MS = 55000; // iPhone uzun oturumu sessizce durdurabiliyor; sessizlikte yenilenir.
+const DEAF = 'Mikrofon açılamadı. Sayfayı yenile; olmazsa Safari’yi kapatıp aç.';
 
 // Tarayıcının bütün tahminleri; en olasısı başta. Ayrı sözler ayrı satırdadır.
 const flat = (text) => text.replace(/\s+/g, ' ');
@@ -36,13 +40,15 @@ function best(finals, earlier, rank) {
  * rank(text): komut ne kadar anlaşılıyor (0 hiç). Tahminler arasından seçim için.
  * match(text): uyandırma sözünden sonraki komut, söz yoksa null.
  * onState: 'off' | 'waiting' (Minçu bekleniyor) | 'listening' (komut dinleniyor)
+ * onSound: komut dinlenirken ses geldi (henüz yazı yok)
  * onWake: uyandırma sözü duyuldu; onWakeOff: sürekli dinleme hatayla kapandı.
  */
-export function createSpeech({ match, rank = () => 0, onText, onDone, onError, onState, onWake, onWakeOff }) {
+export function createSpeech({ match, rank = () => 0, onText, onDone, onError: showError, onState, onWake, onWakeOff, onSound = () => {} }) {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   let wake = false; // sürekli dinleme açık mı
   let armed = false; // şu an komut mu dinleniyor
   let rec = null;
+  let onFail = null; // Doluysa hata kullanıcıya değil buraya gider.
   let onHeard = null; // Doluysa söz komut değil, ad dersi: ham metin buraya gider.
   let command = '';
   let finals = []; // komutun son tahminleri
@@ -51,6 +57,14 @@ export function createSpeech({ match, rank = () => 0, onText, onDone, onError, o
   let restartTimer;
   let silenceTimer;
   let armedTimer;
+  let healthTimer; // takılan oturumu fark eder
+  let opened = false; // komut sırasında mikrofon gerçekten açıldı mı
+
+  function onError(message) {
+    const report = onFail || showError;
+    onFail = null;
+    report(message);
+  }
 
   function available() {
     if (!window.isSecureContext) {
@@ -62,6 +76,15 @@ export function createSpeech({ match, rank = () => 0, onText, onDone, onError, o
       return false;
     }
     return true;
+  }
+
+  // Oturumu bırakır; bittiği haberi gelmezse beklemeden devam edilir.
+  function release() {
+    const session = rec;
+    session.ignore = true;
+    clearTimeout(healthTimer);
+    try { session.abort(); } catch { /* zaten kapanmış */ }
+    setTimeout(() => { if (rec === session) session.onend(); }, END_MS);
   }
 
   function publishState() {
@@ -87,12 +110,11 @@ export function createSpeech({ match, rank = () => 0, onText, onDone, onError, o
     clearTimeout(silenceTimer);
     clearTimeout(armedTimer);
     publishState();
-    if (rec) {
-      rec.ignore = true;
-      rec.abort();
-    }
-    if (text) deliver(text);
-    else if (wasArmed) onError(ERRORS['no-speech']);
+    if (rec) release();
+    if (text) {
+      onFail = null;
+      deliver(text);
+    } else if (wasArmed) onError(opened ? ERRORS['no-speech'] : DEAF);
   }
 
   function listen() {
@@ -107,8 +129,22 @@ export function createSpeech({ match, rank = () => 0, onText, onDone, onError, o
     session.maxAlternatives = 5;
     session.continuous = wake;
 
+    const alive = () => {
+      if (session.ignore || rec !== session) return;
+      opened = true;
+      clearTimeout(healthTimer);
+      healthTimer = setTimeout(() => { if (rec === session && !armed) release(); }, RENEW_MS);
+    };
+    session.onstart = alive;
+    session.onaudiostart = alive;
+    session.onsoundstart = () => {
+      alive();
+      if (armed && !command && !session.ignore) onSound();
+    };
+    session.onspeechstart = session.onsoundstart;
     session.onresult = (e) => {
       if (session.ignore) return;
+      alive();
       heard = true;
       retry = RETRY_MS;
       const guesses = transcripts(e.results);
@@ -134,6 +170,8 @@ export function createSpeech({ match, rank = () => 0, onText, onDone, onError, o
       errorCode = e.error;
     };
     session.onend = () => {
+      if (rec !== session) return; // geç gelen ikinci haber
+      clearTimeout(healthTimer);
       rec = null;
       if (!session.ignore) {
         if (FATAL.has(errorCode)) {
@@ -161,9 +199,16 @@ export function createSpeech({ match, rank = () => 0, onText, onDone, onError, o
     };
 
     try {
-      session.start();
       rec = session;
+      healthTimer = setTimeout(() => {
+        if (rec !== session) return;
+        retry = Math.min(retry * 2, MAX_RETRY_MS);
+        release();
+      }, START_MS);
+      session.start();
     } catch {
+      clearTimeout(healthTimer);
+      rec = null;
       const wasWake = wake;
       stopAll();
       if (wasWake) onWakeOff();
@@ -172,6 +217,7 @@ export function createSpeech({ match, rank = () => 0, onText, onDone, onError, o
   }
 
   function stopAll() {
+    if (!armed) onFail = null;
     wake = false;
     armed = false;
     onHeard = null;
@@ -180,15 +226,12 @@ export function createSpeech({ match, rank = () => 0, onText, onDone, onError, o
     clearTimeout(restartTimer);
     clearTimeout(silenceTimer);
     clearTimeout(armedTimer);
-    if (rec) {
-      rec.ignore = true;
-      rec.abort();
-    }
+    if (rec) release();
     publishState();
   }
 
   // Komut dinlemeyi başlatır ya da bitirir.
-  function toggle(heard = null) {
+  function toggle(heard = null, failed = null) {
     if (armed) {
       finish();
       return;
@@ -197,11 +240,12 @@ export function createSpeech({ match, rank = () => 0, onText, onDone, onError, o
     command = '';
     earlier = [];
     onHeard = heard;
+    onFail = failed;
+    opened = false;
     arm(MAX_MS);
     if (rec) {
       // Bekleme oturumunu kapat; onend temiz bir komut oturumu açar.
-      rec.ignore = true;
-      rec.abort();
+      release();
     } else {
       listen();
     }
@@ -210,7 +254,7 @@ export function createSpeech({ match, rank = () => 0, onText, onDone, onError, o
   return {
     toggle: () => toggle(),
     // Ad dersi: duyulan ham metni komut olarak çalıştırmadan verir.
-    hear: (callback) => toggle(callback),
+    hear: (callback, failed) => toggle(callback, failed),
     // "Minçu" düğmesi. Safari dokunma istediği için bir dokunuştan çağrılmalı.
     setWake(on) {
       if (!on) {
