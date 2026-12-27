@@ -40,6 +40,7 @@ Derleme adımı ve bağımlılık yok; `docs/` düz HTML/CSS/JS (GitHub Pages bu
 - `docs/js/recipes.js`: hazır tarifler
 - `docs/js/weather.js`: Open-Meteo, anahtarsız
 - `docs/js/speech.js`: Safari konuşma tanıma (tek komut ve sürekli dinleme); HTTPS ister
+- `docs/js/mictest.js`: mikrofona ses gelip gelmediğini ölçen deneme (kayıt yok)
 - `docs/js/wake.js`: "Minçu" sözünü benzer yazımlardan ve kullanıcının öğrettiği yazımlardan (yalnızca cihazda saklanır) tanır
 - `docs/js/ayna.js`: ayna ekranı; `docs/js/face/`: ışık küresi (`being.js`), hayvan yüzleri (`head.js`), sahneler (`scenes.js`), çizim (`face.js`)
 - `docs/js/characters.js`: kimlikler ve “köpek ol”, “ciddi ol” gibi sözler

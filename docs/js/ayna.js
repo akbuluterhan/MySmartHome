@@ -365,6 +365,7 @@ const speech = createSpeech({
   onText: (t) => { $('say').textContent = t; },
   onDone: handle,
   onError: say,
+  onSound: () => { $('say').textContent = 'Seni duyuyorum…'; },
   onState: (state) => {
     ambience.setMic(state !== 'off');
     const on = state === 'listening';

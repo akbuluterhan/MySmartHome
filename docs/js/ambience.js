@@ -233,7 +233,7 @@ export function createAmbience() {
       bus = gain(ctx, enabled ? LEVEL[mode] : 0, limiter);
     }
     // iPhone, mikrofondan sonra "interrupted" durumunda da kalabiliyor.
-    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    if (ctx.state !== 'running' && (scene || !mic)) ctx.resume().catch(() => {});
   }
   // Telefonlar sesi yalnızca dokunuş tamamlanırken açtırır; hava bilgisi gelince geç kalınmış olur.
   for (const type of ['click', 'touchend', 'keydown']) document.addEventListener(type, open, { capture: true, passive: true });
@@ -245,13 +245,19 @@ export function createAmbience() {
 
   return {
     stop,
-    setMic(on) { mic = on; session(); },
+    setMic(on) {
+      mic = on;
+      session();
+      // Çalan bir şey yokken hoparlörü bırak: iPhone'da mikrofonla çakışmasın.
+      if (on && !scene && ctx?.state === 'running') ctx.suspend().catch(() => {});
+    },
     setMode(next) { mode = next; applyLevel(); },
     setEnabled(on) { enabled = on; applyLevel(); },
     play(kind) {
       stop();
       open();
       if (!ctx) return;
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
       const out = gain(ctx, 0, bus);
       out.gain.setTargetAtTime(0.8, ctx.currentTime, 0.5);
       // Çizim de performance.now() ile ilerler: köpek dağıldıktan sonraki ilk şimşek.

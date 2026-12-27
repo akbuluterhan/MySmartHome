@@ -5,6 +5,7 @@ import { fetchWeather } from './weather.js';
 import { parseIntent, understanding } from './intent.js';
 import { createSpeech } from './speech.js';
 import { TZ, CITY_KEY, NAMES_KEY, UNCLEAR, rainText, weatherReply, read, write, savedCity, savedNames } from './shared.js';
+import { measureMic } from './mictest.js';
 import { AUTO, isAuto, currentPlace, MISSED } from './place.js';
 import { connect, connected, disconnect, validAddress } from './bridge.js';
 import { agenda, shopping, shareList, watchNext, linkError } from './agenda.js';
@@ -286,6 +287,7 @@ const speech = createSpeech({
   onText: (t) => { $('input').value = t; },
   onDone: (t) => { $('input').value = ''; handle(t); },
   onError: reply,
+  onSound: () => reply('Seni duyuyorum…'),
   onState: (state) => {
     const on = state === 'listening';
     $('mic').setAttribute('aria-pressed', on);
@@ -344,9 +346,41 @@ function showWakePanel(message) {
       el('p', { className: 'meta', textContent: `Öğrendiğim yazımlar: ${learned.join(', ')}` }),
       button('forget', 'Öğrendiklerini unut', () => { saveLearned([]); lesson = 0; showWakePanel('Unuttum. Baştan öğretebilirsin.'); }),
     ] : []),
+    button('mic-test', 'Mikrofonu dene', () => showMicTest()),
     button('bridge', 'Google bağlantısı', () => showBridge()),
     el('a', { className: 'action', href: 'ayna.html', textContent: 'Yüzümü tam ekran aç' }));
   showWake($('wake').getAttribute('aria-pressed') === 'true');
+}
+/* Mikrofon denemesi: önce ses geliyor mu, sonra yazıya çevriliyor mu */
+const MIC_RESULTS = {
+  heard: '1. Ses geliyor: evet.',
+  silent: '1. Ses geliyor: hayır. Mikrofon açık ama sessiz. Telefonu kapatıp aç, kılıfın mikrofonu kapatmadığına bak.',
+  denied: '1. Mikrofon izni yok. Adres çubuğundaki aA → Web Sitesi Ayarları → Mikrofon → İzin Ver.',
+  busy: '1. Mikrofona ulaşılamadı. Başka bir uygulama kullanıyor olabilir.',
+};
+function showMicTest() {
+  if ($('wake').getAttribute('aria-pressed') === 'true') { wakeWanted = false; write(WAKE_KEY, '0'); setWake(false); }
+  const bar = el('meter', { min: 0, max: 1, value: 0 });
+  const sound = el('p', { id: 'mic-sound', textContent: 'Önce sesin telefona ulaşıyor mu, ona bakalım.' });
+  const text = el('p', { id: 'mic-text' });
+  const next = el('button', { type: 'button', id: 'mic-go', className: 'action', textContent: '1/2 Dokun ve dört saniye konuş' });
+  const hearText = () => {
+    text.textContent = '2. Dinliyorum…';
+    speech.hear((heard) => { $('input').value = ''; text.textContent = `2. Yazıya çevriliyor: evet, “${heard}” duydum.`; reply('Mikrofon çalışıyor.'); },
+      (problem) => { text.textContent = `2. Yazıya çevriliyor: hayır. ${problem}`; reply('Konuşma yazıya çevrilemedi.'); });
+  };
+  next.addEventListener('click', async () => {
+    if (next.dataset.step === '2') { hearText(); return; }
+    next.disabled = true;
+    sound.textContent = 'Konuş, çubuk oynamalı…';
+    const result = await measureMic((level) => { bar.value = level; });
+    bar.value = 0;
+    sound.textContent = MIC_RESULTS[result];
+    next.disabled = false;
+    if (result === 'heard') { next.dataset.step = '2'; next.textContent = '2/2 Dokun ve “hava nasıl” de'; }
+  });
+  openPanel('Mikrofon denemesi', sound, bar, text, next,
+    el('p', { className: 'meta', textContent: 'İlk adımda ses kaydedilmez ve gönderilmez. İkinci adımda yazıya çevrilmek için Apple’a veya Google’a gidebilir.' }));
 }
 function teach(step, heard) {
   $('input').value = '';

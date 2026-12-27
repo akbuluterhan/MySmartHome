@@ -20,7 +20,7 @@ function setup(t) {
   const sessions = [];
   class Fake {
     constructor() { sessions.push(this); }
-    start() { this.live = true; }
+    start() { this.live = true; if (!Fake.stuck) this.onstart?.(); }
     stop() { this.end(); }
     abort() { setTimeout(() => this.end(), 0); }
     end(error) {
@@ -38,7 +38,7 @@ function setup(t) {
     onError: (x) => log.push(`error:${x}`), onState: (x) => log.push(x),
     onWake: () => log.push('wake'), onWakeOff: () => log.push('wakeoff'),
   });
-  return { speech, log, sessions, last: () => sessions.at(-1), tick: (ms) => t.mock.timers.tick(ms),
+  return { Fake, speech, log, sessions, last: () => sessions.at(-1), tick: (ms) => t.mock.timers.tick(ms),
     live: () => sessions.filter((s) => s.live).length };
 }
 
@@ -246,4 +246,37 @@ test('geçici ad Papatya uyandırır, papatya çayı uyandırmaz', () => {
   assert.equal(afterWakeWord('papatya'), '');
   assert.equal(afterWakeWord('alışveriş listesine papatya çayı ekle'), null);
   assert.equal(afterWakeWord('Papatya alışveriş listesine papatya çayı ekle'), 'alışveriş listesine papatya çayı ekle');
+});
+
+test('kapandığını haber vermeyen oturum mikrofonu kilitlemez', (t) => {
+  const { Fake, speech, log, last, tick, sessions } = setup(t);
+  speech.setWake(true);
+  Fake.prototype.abort = () => {}; // iPhone: onend hiç gelmez
+  speech.toggle();
+  tick(1300);
+  assert.equal(sessions.length, 2);
+  last().say('saat kaç');
+  tick(1800);
+  assert.ok(log.includes('done:saat kaç'));
+});
+
+test('açılmayan mikrofon yeniden denenir, olmazsa nedeni söylenir', (t) => {
+  const { Fake, speech, log, tick, sessions } = setup(t);
+  Fake.stuck = true;
+  speech.toggle();
+  tick(5100);
+  tick(100);
+  assert.equal(sessions.length, 2);
+  tick(10000);
+  assert.match(log.find((x) => x.startsWith('error:')), /açılamadı/);
+});
+
+test('uzun sessizlikte sürekli dinleme oturumu yenilenir', (t) => {
+  const { speech, tick, sessions, live, log } = setup(t);
+  speech.setWake(true);
+  tick(55000);
+  tick(400);
+  assert.equal(sessions.length, 2);
+  assert.equal(live(), 1);
+  assert.deepEqual(log, ['waiting']);
 });
