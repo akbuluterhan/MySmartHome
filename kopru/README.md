@@ -35,6 +35,7 @@ Her ekranda bir kez: Minçu'nun telefon ekranında saatin altındaki **"Papatya"
 
 ## Sonradan
 
+- **Ses:** Minçu'nun sözlerini Gemini seslendirir. Ücretsiz günlük sınır küçüktür; dolunca cihazın kendi sesi konuşur. Başka ses için `SES` özelliğini ekle, örneğin `Kore`, `Puck` veya `Charon`.
 - **Kodu değiştirirsen:** Dağıt → Dağıtımları yönet → düzenle → sürüm: **Yeni sürüm**. Adres aynı kalır.
 - **Parola sızarsa:** Komut dosyası özelliklerinden `PAROLA`yı sil, `kur`u yeniden çalıştır, ekranları yeniden bağla.
 - **Başka model:** `GEMINI_MODEL` özelliğini ekle. Yoksa Google'ın güncel Flash modeli kullanılır.
@@ -42,5 +43,6 @@ Her ekranda bir kez: Minçu'nun telefon ekranında saatin altındaki **"Papatya"
 ## Gizlilik
 
 - Ücretsiz katmanda Google, soruları ve yanıtları ürünlerini geliştirmek için kullanabilir ve insanlar okuyabilir. Kişisel bilgi sorma.
-- Takvim Gemini'ye gönderilmez. Hazırlık önerileri ekranda, basit kurallarla üretilir.
+- Takvim Gemini'ye gönderilmez. Hazırlık önerileri ekranda, basit kurallarla üretilir; takvim cihazın kendi sesiyle okunur.
+- Seslendirilen yanıtlar da Gemini'ye gider.
 - Google, Gemini API için 18 yaş şartı koyar. Bu yüzden çocuk modu (hayvanlar) Gemini'yi hiç çağırmaz.

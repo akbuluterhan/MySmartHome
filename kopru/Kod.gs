@@ -2,6 +2,8 @@
 // Gemini anahtarı bu dosyaya yazılmaz; Proje Ayarları > Komut dosyası özellikleri'nde GEMINI_KEY olarak durur.
 const GUNLUK_SORU = 200; // Parola sızarsa bile kullanım bununla sınırlı kalır.
 const MODELLER = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
+// Her modelin ücretsiz sınırı ayrı: biri dolunca sıradaki denenir.
+const SES_MODELLERI = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview'];
 
 // Bir kez elle çalıştır: izinleri ister, parolayı üretir, anahtarı dener.
 function kur() {
@@ -12,6 +14,8 @@ function kur() {
   else {
     const yanit = gemini([{ role: 'user', content: 'Yalnızca "hazırım" yaz.' }]);
     console.log('Gemini: ' + (yanit.text || 'olmadı (' + yanit.error + ' ' + (yanit.detail || '') + ')'));
+    const ses = seslendir('Merhaba, sesim hazır.');
+    console.log('Ses: ' + (ses.audio ? 'hazırım (' + ses.model + ')' : 'olmadı (' + ses.error + ' ' + (ses.detail || '') + ')'));
   }
   console.log('Parola: ' + p.getProperty('PAROLA'));
 }
@@ -29,6 +33,7 @@ function yanitla(e) {
     if (istek.action === 'calendar') return { events: etkinlikler() };
     if (istek.action === 'list') return { items: liste(istek) };
     if (istek.action === 'chat') return soruHakki() ? gemini(istek.messages) : { error: 'rate_limited' };
+    if (istek.action === 'speak') return soruHakki() ? seslendir(istek.text) : { error: 'rate_limited' };
     return { error: 'unknown_action' };
   } catch (hata) {
     console.error(hata);
@@ -100,9 +105,35 @@ function gemini(mesajlar) {
     })),
     generationConfig: { maxOutputTokens: 4096 },
   };
+  return sor(ozel ? [ozel] : MODELLER, govde, anahtar, (parcalar) => {
+    const metin = parcalar.filter((x) => !x.thought).map((x) => x.text || '').join('');
+    return metin ? { text: metin } : { error: 'empty' };
+  });
+}
+
+// Metni doğal sese çevirir: 16 bit ham ses, base64. Ses adı SES özelliğiyle değiştirilebilir.
+function seslendir(metin) {
+  const p = PropertiesService.getScriptProperties();
+  const anahtar = p.getProperty('GEMINI_KEY');
+  if (!anahtar) return { error: 'no_gemini_key' };
+  const govde = {
+    contents: [{ role: 'user', parts: [{ text: 'Türkçe olarak, sıcak ve sakin bir sesle, evde biriyle sohbet eder gibi doğal söyle: ' + String(metin).slice(0, 1500) }] }],
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: p.getProperty('SES') || 'Sulafat' } } },
+    },
+  };
+  return sor(SES_MODELLERI, govde, anahtar, (parcalar, model) => {
+    const ses = parcalar.map((x) => x.inlineData).filter((x) => x && x.data)[0];
+    if (!ses || !/L16|pcm/i.test(ses.mimeType || '')) return null; // başka biçim: sıradaki modeli dene
+    return { audio: ses.data, rate: Number((/rate=(\d+)/.exec(ses.mimeType) || [])[1]) || 24000, model: model };
+  });
+}
+
+function sor(modeller, govde, anahtar, oku) {
   let hata = { error: 'failed' };
-  // İlk model dolu veya kaldırılmışsa ikincisi denenir.
-  for (const model of ozel ? [ozel] : MODELLER) {
+  // İlk model dolu veya kaldırılmışsa sıradaki denenir.
+  for (const model of modeller) {
     const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
       method: 'post',
       contentType: 'application/json',
@@ -113,8 +144,10 @@ function gemini(mesajlar) {
     const kod = r.getResponseCode();
     if (kod === 200) {
       const aday = (JSON.parse(r.getContentText()).candidates || [])[0];
-      const metin = ((aday && aday.content && aday.content.parts) || []).filter((x) => !x.thought).map((x) => x.text || '').join('');
-      return metin ? { text: metin } : { error: 'empty' };
+      const sonuc = oku((aday && aday.content && aday.content.parts) || [], model);
+      if (sonuc) return sonuc;
+      hata = { error: 'empty' };
+      continue;
     }
     console.warn(model + ' ' + kod + ' ' + r.getContentText().slice(0, 300));
     hata = { error: kod === 429 ? 'rate_limited' : 'failed', detail: 'kod ' + kod };

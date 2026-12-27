@@ -231,6 +231,8 @@ export function createAmbience() {
   let bus; // Minçu konuşurken kısılan ortak ses
   let scene = null;
   let enabled = true;
+  let speaking = null; // Gemini'nin seslendirdiği söz
+  let limiter;
   let mode = 'idle';
 
   const applyLevel = () => ctx && bus.gain.setTargetAtTime(enabled ? LEVEL[mode] ?? 1 : 0, ctx.currentTime, mode === 'listen' ? 0.04 : 0.25);
@@ -249,28 +251,57 @@ export function createAmbience() {
     if (!Context) return;
     if (!ctx) {
       ctx = new Context();
-      const limiter = ctx.createDynamicsCompressor();
+      limiter = ctx.createDynamicsCompressor();
       limiter.connect(ctx.destination);
       bus = gain(ctx, enabled ? LEVEL[mode] : 0, limiter);
     }
     // iPhone, mikrofondan sonra "interrupted" durumunda da kalabiliyor.
-    if (ctx.state !== 'running' && (scene || !mic)) ctx.resume().catch(() => {});
+    if (ctx.state !== 'running' && (scene || speaking || !mic)) ctx.resume().catch(() => {});
   }
   // Telefonlar sesi yalnızca dokunuş tamamlanırken açtırır; hava bilgisi gelince geç kalınmış olur.
   for (const type of ['click', 'touchend', 'keydown']) document.addEventListener(type, open, { capture: true, passive: true });
   let mic = false;
   // iPhone'un sessiz anahtarı hava seslerini kesmesin; mikrofon açıkken karışma.
   const session = () => {
-    try { if (navigator.audioSession) navigator.audioSession.type = scene && !mic ? 'playback' : 'auto'; } catch { /* eski Safari */ }
+    try { if (navigator.audioSession) navigator.audioSession.type = (scene || speaking) && !mic ? 'playback' : 'auto'; } catch { /* eski Safari */ }
   };
 
+  function hush() {
+    const src = speaking;
+    speaking = null;
+    session();
+    if (!src) return;
+    src.onended = null;
+    src.stop();
+  }
   return {
     stop,
+    hush,
+    // Sözü çalar; çalamazsa false döner. alive: bu arada başka söz başladıysa vazgeç.
+    async speak(data, rate, onEnd, alive) {
+      open();
+      if (!ctx) return false;
+      if (ctx.state !== 'running') {
+        await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => { setTimeout(r, 700); })]);
+        if (!alive() || ctx.state !== 'running') return false;
+      }
+      hush();
+      const buffer = ctx.createBuffer(1, data.length, rate);
+      buffer.getChannelData(0).set(data);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(limiter);
+      src.onended = () => { speaking = null; session(); onEnd(); };
+      speaking = src;
+      session();
+      src.start();
+      return true;
+    },
     setMic(on) {
       mic = on;
       session();
       // Çalan bir şey yokken hoparlörü bırak: iPhone'da mikrofonla çakışmasın.
-      if (on && !scene && ctx?.state === 'running') ctx.suspend().catch(() => {});
+      if (on && !scene && !speaking && ctx?.state === 'running') ctx.suspend().catch(() => {});
     },
     setMode(next) { mode = next; applyLevel(); },
     setEnabled(on) { enabled = on; applyLevel(); },
