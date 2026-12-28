@@ -78,3 +78,12 @@ test('çıkarken yalnızca bugünün eşyaları hatırlatılır', async () => {
   ];
   assert.deepEqual(toCarry(events, now), [{ item: 'Kalem, silgi', why: 'Matematik sınavı' }]);
 });
+
+test('sınav hatırlatması güne göre değişir', async () => {
+  const { preparations } = await import('../docs/js/agenda.js');
+  const now = new Date('2026-03-10T06:00:00Z');
+  const tip = (day) => preparations({ title: 'Matematik sınavı', start: `2026-03-${day}T07:00:00Z` }, [], now)[0];
+  assert.equal(tip(10), 'Kalemini, silgini unutma. Başarılar!');
+  assert.equal(tip(11), 'Kalemini, silgini unutma. Akşam erken yat, olur mu?');
+  assert.equal(tip(13), 'Kalemini, silgini unutma. Bir gün önce de erken yat, olur mu?');
+});

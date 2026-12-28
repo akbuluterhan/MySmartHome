@@ -105,6 +105,9 @@ function pencil(length, a, hue, n, k = 0) {
   ];
 }
 
+const CASE_TOP = -0.14;
+const CASE = [...oval(0.76, -0.28, 0.14, 0.14, Math.PI / 2, 0, 6), ...oval(0.74, -0.68, 0.16, 0.16, 0, -Math.PI / 2, 6),
+  ...oval(-0.74, -0.68, 0.16, 0.16, -Math.PI / 2, -Math.PI, 6), ...oval(-0.76, -0.28, 0.14, 0.14, Math.PI, Math.PI / 2, 6)];
 const ROW_S = 1.8;
 const ROWS = [0.42, 0.16, -0.1, -0.36];
 const CANOPY = { y: -0.62, rx: 0.72, ry: 0.42 };
@@ -265,18 +268,35 @@ const PROPS = {
       }
     },
   }),
-  penholder: () => ({
+  // Fermuarlı kalemlik: kalemler ve silgi içine düşer, sonra fermuar çekilir.
+  pencilcase: () => ({
     parts: [
-      ...pencil(0.95, -Math.PI / 2 - 0.12, 'sun', 'item', 0).map((x) => moved(x, -0.12, 0.5)),
-      ...pencil(0.95, -Math.PI / 2 + 0.1, 'leaf', 'item', 1).map((x) => moved(x, -0.06, 0.62)),
-      ...solid(box(0.1, -0.3, 0.34, 0.12), { hue: 'pink', b: 0.75, d: 1.8, n: 'item', k: 2 }), fill(box(0.1, -0.12, 0.34, -0.02), { hue: 'white', b: 0.95, d: 2, n: 'item', k: 2 }),
-      ...solid([[-0.4, -0.85], [0.4, -0.85], [0.45, -0.1], [-0.45, -0.1]], { hue: 'ice', b: 0.36, d: 1.2 }, 0.04),
-      ...[-0.3, -0.65].map((y) => line([[-0.42, y], [0.42, y]], 0.04, { hue: 'sun', b: 0.8, d: 2 })),
+      ...pencil(0.95, 0.16, 'sun', 'item', 0).map((x) => moved(x, -0.6, 0.12)),
+      ...pencil(0.95, Math.PI - 0.16, 'leaf', 'item', 1).map((x) => moved(x, 0.55, 0.12)),
+      ...solid(box(-0.17, 0.08, 0.17, 0.28), { hue: 'pink', b: 0.75, d: 1.8, n: 'item', k: 2 }), fill(box(-0.05, 0.08, 0.05, 0.28), { hue: 'white', b: 0.95, d: 2, n: 'item', k: 2 }),
+      ...solid(CASE, { hue: 'ice', b: 0.34, d: 1.1 }, 0.04),
+      line([[-0.9, -0.52], [0.9, -0.52]], 0.09, { hue: 'sun', b: 0.8, d: 1.6 }),
+      loop(oval(0.98, -0.42, 0.09, 0.13), 0.035, { hue: 'ice', b: 0.9, d: 2 }),
+      ...['front', 'back'].flatMap((n) => [
+        line([[-0.8, CASE_TOP], [0.8, CASE_TOP]], 0.025, { hue: 'ice', b: 0.8, d: 2.2, n }),
+        ...Array.from({ length: 23 }, (_, i) => line([[-0.77 + i * 0.07, CASE_TOP], [-0.77 + i * 0.07, CASE_TOP + (n === 'back' ? -0.05 : 0.05)]], 0.028, { hue: 'white', b: 1, d: 3, n })),
+      ]),
+      ...solid(box(-0.06, CASE_TOP - 0.05, 0.06, CASE_TOP + 0.07), { hue: 'sun', b: 0.95, d: 3, n: 'zip' }),
+      loop(oval(0, CASE_TOP - 0.17, 0.05, 0.11), 0.035, { hue: 'sun', b: 1, d: 3, n: 'zip', k: 1 }),
     ],
     move(p, s, o) {
-      if (p.n !== 'item') return;
-      drop(o, s, 1.1 + p.k * 0.9);
-      if (o.y < -0.08) o.b = 0;
+      const at = -0.76 + 1.52 * step(3.3, 4.4, s); // fermuarın yeri
+      if (p.n === 'back') {
+        o.y += 0.24 * step(0, 0.35, p.x - at) * Math.sqrt(Math.max(0, 1 - (p.x / 0.82) ** 2));
+      } else if (p.n === 'zip') {
+        if (p.k) turn(o, 0, CASE_TOP - 0.05, Math.sin(s * 9) * 0.35 * step(3.2, 3.4, s) * (1 - step(4.4, 5.2, s)));
+        o.x += at;
+      } else if (p.n === 'item') {
+        const t = s - 0.3 - p.k * 0.85;
+        o.b *= step(0, 0.25, t);
+        o.y += 0.45 - 1.15 * clamp((t - 0.35) / 0.6) ** 2;
+        if (o.y < CASE_TOP) o.b = 0;
+      }
     },
   }),
   fireworks: () => ({ parts: [], free: (i, s, o) => firework(i, s, o) }),
