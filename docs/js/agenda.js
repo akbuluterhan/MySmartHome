@@ -78,25 +78,26 @@ export function whenText(e, now = new Date()) {
 // Etkinlik türü: sözler, etkinliğin sahnesi, hazırlığın sahnesi, öneri (props.js'teki adlar), çıkarken alınacak
 const KINDS = [
   [/\b(yilbasi|yeni yil)/, 'fireworks', 'newyear', 'Şimdiden mutlu yıllar!'],
-  [/\b(sinav|yazili\b)/, 'exam', 'penholder', 'exam', 'Kalem, silgi'],
-  [/\b(dogum gun|yas gun)/, 'cake', 'gift', 'Hediyeyi hazırla.', 'Hediye'],
-  [/\b(dugun|nikah|yildonum)|(^|[^\d\s]\s*)\bnisan/, 'rings', 'gift', 'Hediyeyi hazırla.', 'Hediye'],
+  [/\b(sinav|yazili\b)/, 'exam', 'pencilcase', 'exam', 'Kalem, silgi'],
+  [/\b(dogum gun|yas gun)/, 'cake', 'gift', 'Hediyeyi unutma.', 'Hediye'],
+  [/\b(dugun|nikah|yildonum)|(^|[^\d\s]\s*)\bnisan/, 'rings', 'gift', 'Hediyeyi unutma.', 'Hediye'],
   [/\b(yemek|yemeg|davet|misafir|mangal|kahvalti|iftar|piknik)/, 'dinner', 'bag', 'shopping'],
-  [/\b(arac|araba|servis)/, 'car', 'card', 'Ruhsatını yanına al.', 'Ruhsat'],
-  [/\b(doktor|disci|dis hekim|hastane|muayene|tahlil|asi\b)/, 'health', 'card', 'Kimliğini ve varsa eski sonuçlarını yanına al.', 'Kimlik, eski sonuçlar'],
-  [/\b(ucus|ucak|seyahat|tatil|otobus|tren|yolculuk)/, 'plane', 'suitcase', 'Biletini, kimliğini ve valizini hazırla.', 'Bilet, kimlik, valiz'],
-  [/\b(toplanti|sunum|gorusme|mulakat)/, 'meeting', 'checklist', 'Notlarına ve cihazının şarjına bak.', 'Notlar'],
-  [/\b(veli|okul|gosteri)/, 'book', 'backpack', 'Okul için gerekenleri akşamdan hazırla.', 'Okul eşyaları'],
-  [/\b(mac\b|maci|antrenman|spor|yuzme|futbol|basketbol)/, 'ball', 'backpack', 'Spor çantasını hazırla.', 'Spor çantası'],
+  [/\b(arac|araba|servis)/, 'car', 'card', 'Ruhsatı unutma.', 'Ruhsat'],
+  [/\b(doktor|disci|dis hekim|hastane|muayene|tahlil|asi\b)/, 'health', 'card', 'Kimliğini unutma. Eski sonuçların varsa onları da al.', 'Kimlik, eski sonuçlar'],
+  [/\b(ucus|ucak|seyahat|tatil|otobus|tren|yolculuk)/, 'plane', 'suitcase', 'Biletini, kimliğini unutma. Valizin hazır mı?', 'Bilet, kimlik, valiz'],
+  [/\b(toplanti|sunum|gorusme|mulakat)/, 'meeting', 'checklist', 'Notlarını unutma, şarjına da bir bak.', 'Notlar'],
+  [/\b(veli|okul|gosteri)/, 'book', 'backpack', 'Okul için lazım olanları unutma.', 'Okul eşyaları'],
+  [/\b(mac\b|maci|antrenman|spor|yuzme|futbol|basketbol)/, 'ball', 'backpack', 'Spor çantanı unutma.', 'Spor çantası'],
 ];
 const kindsOf = (e) => KINDS.filter(([words]) => words.test(normalize(e.title)));
 export function preparations(e, list, now = new Date()) {
   return kindsOf(e).slice(0, 2).map(([, , , tip]) => {
     if (tip === 'exam') {
-      return e.start && dayOf(e, now) === 0 ? 'Kalemlerini ve silgini yanına al. Başarılar!' : 'Kalemlerini ve silgini kalemliğe koy. Akşam erken yatmayı unutma.';
+      const days = e.start ? dayOf(e, now) : 1;
+      return `Kalemini, silgini unutma. ${['Başarılar!', 'Akşam erken yat, olur mu?'][days] || 'Bir gün önce de erken yat, olur mu?'}`;
     }
     if (tip !== 'shopping') return tip;
-    return list.length ? `Alışveriş listende şunlar var: ${list.join(', ')}.` : 'Alışveriş listen boş. Eksikleri söyle, ekleyeyim.';
+    return list.length ? `Alınacakları unutma: ${list.join(', ')}.` : 'Alışveriş listen boş. Eksik varsa söyle, ekleyeyim.';
   });
 }
 // Bugünkü etkinlikler için yanına alınacaklar: [{ item, why }]

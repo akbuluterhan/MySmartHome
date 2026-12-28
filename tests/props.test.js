@@ -53,7 +53,7 @@ test('bugün için yalnızca kalan saatlere bakılır', () => {
 test('etkinlik sahneleri', () => {
   const at = (title, start = '2027-01-09T10:00:00+03:00') => ({ title, start, allDay: false });
   const names = (title) => { const { scene, after } = eventScenes(at(title)); return [scene, after]; };
-  assert.deepEqual(names('Matematik sınavı'), ['exam', 'penholder']);
+  assert.deepEqual(names('Matematik sınavı'), ['exam', 'pencilcase']);
   assert.deepEqual(names('Yılbaşı yemeği'), ['fireworks', 'newyear']);
   assert.deepEqual(names('Nişan'), ['rings', 'gift']);
   assert.deepEqual(names('23 Nisan'), ['day', null]);
